@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW"><head><meta charset="utf-8">
+<title>蘅 紙筆手作</title>
+<meta name="description" content="插畫風文具店小遊戲：逛貨架、試寫、蓋印章，依客人的需求和預算挑文具。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&family=Noto+Sans+TC:wght@400;700;900&display=swap">
+<link rel="stylesheet" href="style.css">
+</head><body>
+
+<header><div class="w"><h1>蘅 紙筆手作</h1><button id="cat">目錄</button><button id="cs">鉛筆盒</button><button id="free">自己逛</button><button id="snd" aria-pressed="true">有聲</button></div></header>
+<div id="sky"></div><div id="mart" tabindex="0" aria-label="賣場，左右滑動逛貨架"></div>
+<div class="w" id="who"><div id="face"></div><div id="say" aria-live="polite"><b id="nm"></b><p id="ask"></p></div></div>
+
+<main class="w">
+<section id="shelf" class="ov" aria-label="商品目錄"><div class="hd"><h2>商品目錄</h2><button class="lite" id="cx">關閉</button></div><p class="hint" style="margin:0 0 10px">點一樣商品，就會帶你走到它的貨架前面。</p><div id="tabs"></div><div id="rack"></div></section>
+<section id="desk" class="full" aria-label="試寫台"><button id="full">放下，回賣場</button>
+<div id="recent" role="group" aria-label="最近拿過的"></div><div id="info"><div><h2 id="pn"></h2><p id="desc"></p></div><div id="cols" role="group" aria-label="款式"></div><div id="opt" hidden><label id="nml">刻什麼字 <input id="nmi" autocomplete="off"></label><span id="szs" role="group" aria-label="印章大小"><button data-z=".7">小</button><button data-z="1">中</button><button data-z="1.5">大</button></span></div><button class="go" id="add">放進籃子</button><button class="lite" id="swap">換新的</button></div>
+<div id="tools"><button id="t-pen">試用</button><button id="t-rub">用手抹抹看</button><button id="t-era">橡皮擦</button><button id="t-wat">滴一滴水</button><button id="t-peel">撕撕看</button><button id="card" aria-pressed="false">黑卡紙</button><button id="new">換一張紙</button><button id="lift" aria-pressed="false" hidden>筆尖移到手指上方</button></div>
+<div id="pad" data-p="grid"><canvas id="L8"></canvas><canvas id="L0"></canvas><canvas id="L1"></canvas><canvas id="L2"></canvas><canvas id="L6"></canvas><canvas id="L3"></canvas><canvas id="L7"></canvas><canvas id="L4"></canvas><canvas id="L5"></canvas><div id="hold"></div><div id="hit"></div></div>
+</section>
+</main>
+
+<div id="bar"><div class="w"><div id="items"></div><div id="sum"></div><button class="go" id="pay">去結帳</button></div></div>
+<section id="case" class="ov"><div class="w"><div class="hd"><h2 id="ct">我的鉛筆盒</h2><button class="lite" id="kx">關閉</button></div><div id="zip"></div></div></section>
+<div id="zones" role="group" aria-label="走到分區"></div><button id="pv" class="ar" aria-label="往左逛">‹</button><button id="nxz" class="ar" aria-label="往右逛">›</button><div id="tip">正在開店…</div>
+<section id="sheet" aria-label="手上的商品"><div id="sa"></div><button id="sx" aria-label="放回去">✕</button><div><h2 id="sn"></h2><p id="sd"></p></div><div id="sv2" role="group" aria-label="款式"></div><div id="sb"><button class="lite" id="try">拿去試用</button><button class="go" id="sadd">放進籃子</button></div></section>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="wc" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency=".03" numOctaves="2" seed="4" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G" result="d"/><feColorMatrix in="d" type="saturate" values=".78"/><feComponentTransfer result="c"><feFuncR type="table" tableValues=".17 .56 .83 .985"/><feFuncG type="table" tableValues=".19 .58 .84 .98"/><feFuncB type="table" tableValues=".29 .60 .83 .955"/></feComponentTransfer><feTurbulence type="fractalNoise" baseFrequency=".02 .03" numOctaves="3" seed="9"/><feColorMatrix values="0 0 0 0 1  0 0 0 0 .99  0 0 0 0 .965  2 0 0 0 -.86"/><feComposite in2="d" operator="in" result="b"/><feColorMatrix in="d" values="0 0 0 0 .2  0 0 0 0 .25  0 0 0 0 .35  -2.500 -2.500 -2.500 0 2.900" result="k"/><feComposite in="k" in2="d" operator="in" result="l"/><feMerge><feMergeNode in="c"/><feMergeNode in="b"/><feMergeNode in="l"/></feMerge></filter></svg>
+<dialog id="dlg" aria-label="櫃檯"></dialog>
+
+<script src="goods.js"></script>
+<script src="mart.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
