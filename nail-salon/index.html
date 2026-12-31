@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>雲端美甲店</title>
+<meta name="description" content="A playable nail salon game in Traditional Chinese. The player removes old gel, cares for cuticles, files nails to shape, buffs, applies base and builder gel, mixes colours, paints, cures under small and large lamps, pulls cat-eye light with several magnets, draws tweed, blooming ink and lace art, adds gems and other decorations, cleans spilled gel and finishes with a glossy or matte top coat for seven customers, one of whom says anything is fine and then sulks. Drawn in a soft-lit, realistic beauty-magazine style in blush and milk-tea tones. Also called: manicure simulator, 美甲遊戲, 美甲沙龍.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@600&display=swap">
+<style>
+:root{--paper:#fbf3ee;--ink:#47322e;--soft:#7a5b53;--blush:#ecd3c9;--milk:#d9b9ac;--line:#e0c6bb;--red:#8c3346}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;color-scheme:light;background:var(--paper);color:var(--ink);font:16px/1.6 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer;min-height:44px;background:#fffaf7;border:1px solid var(--line);border-radius:12px;padding:6px 14px}
+button:hover{background:#f7e6de}
+button[aria-pressed=true]{background:var(--blush);border-color:#b98a7c;font-weight:500}
+button.go{background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
+button.go:hover{background:#742738}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+p{margin:0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:linear-gradient(100deg,#e7c9bd,#f3ded4 55%,#dfb9ae);padding:10px max(16px,3vw);display:flex;flex-wrap:wrap;gap:4px 20px;align-items:center}
+h1{font:600 32px/1.1 "Noto Serif TC",serif;line-height:1.1;margin:0;flex:1 1 auto}
+#stat{display:flex;gap:18px}
+#roster{display:flex;flex-wrap:wrap;gap:8px;padding:12px max(16px,3vw);background:#f7e6de}#roster[hidden]{display:none}#roster button{text-align:left;line-height:1.35;padding:7px 14px}#roster small{display:block;font-size:13px;color:var(--soft)}#roster .go{align-self:stretch}
+#steps{display:flex;flex-wrap:wrap;gap:2px 16px;padding:10px max(16px,3vw) 0;margin:0 auto;max-width:1180px;list-style:none;color:var(--soft);font-size:16px}
+#steps [aria-current]{color:var(--red);font-weight:700;text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px}
+main{max-width:1180px;margin:0 auto;padding:10px max(16px,3vw) 32px;display:grid;grid-template-columns:minmax(0,230px) minmax(0,1fr);gap:16px 24px;align-items:start}
+#who svg{display:block;width:100%;max-width:210px;margin:auto}
+#say{border-radius:4px 16px 16px 16px;box-shadow:0 4px 16px #a6705f26;padding:9px 13px;background:#fff;min-height:58px}
+#who h2{font-size:20px;margin:6px 0 4px}
+#ref{width:100%;display:block;margin-top:10px;border-radius:12px;box-shadow:0 5px 18px #a6705f38}
+#ref[hidden]{display:none}
+#dish{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px}#dish svg{width:150px}#wet{color:#5b3fa8;margin-top:8px}
+.pots{gap:6px 4px}
+#memo{font-size:15px;color:var(--soft);margin-top:8px;white-space:pre-line}
+@media(max-width:640px){main{grid-template-columns:minmax(0,1fr);gap:10px}#who{display:grid;grid-template-columns:92px minmax(0,1fr);gap:0 12px}#face{grid-row:1/4}#who h2{margin:0 0 2px;font-size:18px}#ref{max-width:260px}#ref,#memo{grid-column:2}h1{font-size:26px}}
+</style>
+<header><h1>雲端美甲店</h1><div id="stat"><span id="turn"></span><span id="cash"></span></div><button type="button" id="art" data-do="art">直接彩繪</button><button type="button" id="swap" data-do="swap" aria-expanded="false" aria-controls="roster">換客人</button></header>
+<div id="roster" hidden></div>
+<ol id="steps"></ol>
+<main>
+<section id="who" aria-label="客人"><div id="face"></div><h2 id="name"></h2><p id="say" aria-live="polite"></p><canvas id="ref" width="640" height="300" role="img" aria-label="客人帶來的設計圖，指根在上、指尖在下" hidden></canvas><p id="memo"></p></section>
+<style>
+#cv{display:block;width:100%;aspect-ratio:600/565;touch-action:none;border-radius:20px;box-shadow:0 10px 34px #a6705f40;cursor:crosshair}
+#stage{position:relative}
+@media(max-width:959px){#stage{position:sticky;top:0;z-index:3;background:var(--paper);padding-bottom:6px}#stage #cam{flex-wrap:nowrap;overflow-x:auto;width:auto;max-width:100%}#stage #cam button{flex:none}}
+@media(max-width:959px) and (max-height:560px){#stage{position:relative}}
+#cam{display:flex;flex-wrap:wrap;gap:2px;padding:3px;margin-top:8px;border-radius:15px;background:#fffaf7;width:fit-content}#cam[hidden]{display:none}#cam button{padding:4px 10px}#cam i{font-style:normal;color:#6f5bd6;font-weight:700;margin-left:3px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:6px;margin-top:10px}.tile{padding:6px 2px;font-size:14px;line-height:1.25;text-align:center}.tile img{display:block;height:44px;margin:0 auto 4px;padding:2px 6px;border-radius:9px;background:#dcb5a8}#cam button{border:0;background:none;padding:4px 12px}#cam button[aria-pressed=true]{background:var(--blush)}
+#tip{margin:8px 0 6px}
+@media(min-width:960px){main{grid-template-columns:minmax(0,190px) minmax(0,1fr)}#bench{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:0 22px;align-items:start}#stage{width:min(100%,calc((100vh - 190px)*1.062))}#tip{margin-top:0}}
+#bar{height:8px;border-radius:9px;overflow:hidden;background:#eedcd3}#bar i{display:block;height:100%;width:0;border-radius:9px;background:#c07a74}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center}
+.row>span{flex:0 0 auto;color:var(--soft)}
+.pot{border:0;background:none;padding:2px 2px 0;font-size:14px;line-height:1.2;width:52px}.pot svg{display:block;margin:auto;width:32px;height:46px}
+.pot[aria-pressed=true]{background:var(--blush)}
+.card{border-top:1px solid var(--milk);padding:10px 0}.card b{font-size:19px}.stars{color:var(--red);letter-spacing:2px}
+</style>
+<section id="bench" aria-label="工作檯"><div id="stage"><canvas id="cv" role="img" aria-label="客人的手，用拖曳操作工具"></canvas><div id="cam" role="group" aria-label="鏡頭" hidden></div></div><div><p id="tip"></p><div id="bar"><i></i></div><div id="tray"></div></div></section>
+</main>
+<script>
+{
+const $=i=>document.getElementById(i),INK='#6b4b43',TAU=Math.PI*2,clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),rnd=(a,b)=>a+Math.random()*(b-a);
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+
+/* ---------- 資料：要加客人、顏色、甲型，改這裡 ---------- */
+const COLORS={nude:['裸粉','#e8bfb0'],milk:['奶茶','#c3a08a'],white:['奶白','#f8f3ea'],pink:['藕粉','#d995a0'],red:['酒紅','#8e2c3b'],green:['墨綠','#2c5a4c'],blue:['霧藍','#7f9fb8'],lilac:['淡紫','#b3a3c9'],grey:['銀灰','#a5aab0'],black:['墨黑','#2e2f3a'],sakura:['櫻花','#f3cfd3'],coral:['珊瑚','#e2796a'],scar:['正紅','#c22f35'],plum:['梅紫','#6d3f66'],butter:['鵝黃','#efd27e'],mustard:['芥黃','#c7973f'],matcha:['抹茶','#a3b18a'],sky:['天藍','#a9cfe0'],navy:['寶藍','#2f4a86'],choco:['可可','#5f4034']};
+const BASE_COLORS=Object.keys(COLORS),TOPS={gloss:'亮面',matte:'霧面'},FINGERS=['大拇指','食指','中指','無名指','小指'],GRP={four:'四指',thumb:'大拇指'};
+const FIN={solid:'單色',cat:'貓眼',glit:'細閃'};
+const SHAPES={square:['方形',2,u=>u**16],squoval:['方圓',9,u=>u**6],round:['圓形',19,u=>1-Math.sqrt(1-u*u*.98)],oval:['橢圓',37,u=>1-Math.sqrt(1-u*u*.98)],almond:['杏仁',46,u=>Math.abs(u)**1.5]};
+const LENS=[['短',12],['中',25],['長',38]];
+const DECO={flower:'小花',pearl:'珍珠',gem:'圓鑽',bag:'方鑽',gold:'金珠',silver:'銀珠',lace:'蕾絲',fluff:'絨毛球',bow:'緞帶結',shell:'貝殼片',sequin:'亮片',dried:'乾燥花',foil:'金箔',heart:'愛心',star:'星星'};
+const ROUND=['pearl','gem','gold','silver','sequin','fluff'],FLAT=['lace','foil','shell','dried','sequin'],DSIZE={'.7':'小','1.0':'中','1.35':'大'};
+const PENS={line:'勾線筆',round:'圓筆',lace:'蕾絲筆',bloom:'暈染筆',sponge:'漸層海綿'};
+const PENTIP={line:'極細線條，適合勾邊、格線和大理石紋。',round:'粗一點的線，畫圖案、點點花都可以。',lace:'長短毛交錯，一筆就是好幾條平行細線。橫的畫一輪、直的再疊一輪，換兩三個顏色，就是毛呢。',bloom:'「點色」點下去就會自己暈開；想要更流動的線條，趁沒照燈換「細筆滑拉」滑拉。深淺兩色交錯點最漂亮。',sponge:'在甲尖來回拍，越拍越深，做出漸層。'};
+const MAGS={bar:'條形・細光',wide:'寬條・寬光',bead:'圓柱・玻璃珠',moon:'圓柱・月牙光',twin:'雙條・雙光'};
+const MAGTIP={bar:'拖一下，光會收成一條細線。',wide:'拖一下，光帶比較寬、比較柔。',bead:'圓柱磁鐵停在哪，光就聚成一顆圓珠。',moon:'圓柱磁鐵靠近甲根，光會彎成月牙。',twin:'拖一下，出現兩條平行的光。'};
+const STYLES={tweed:'小香毛呢',bloom:'暈染',omb:'漸層',marble:'大理石',check:'格紋',lace:'蕾絲花邊'};
+const BLOOM={dot:'點色（會自己暈）',pull:'細筆滑拉'};
+const TIPS={'1.1':'極細','1.9':'細','3.4':'中'};
+const HAIRS={'5':'5 條','7':'7 條','11':'11 條'};
+const BRUSH={21:'寬刷',11:'細刷'};
+const GUESTS=[
+ {name:'小檸',hand:{w:1.1,l:.88,nx:1.09,ny:.88,j:0,a:[0,.01,0,0,.02],t:'手指短圓，甲床偏短'},look:{skin:'#f3d3bf',hair:'#6b4a3a',cloth:'#e9c46f',style:'bob'},pay:1200,
+  hi:'哈囉～我有帶圖！想做跟這張一樣的，可以嗎？',
+  want:{shape:['squoval'],len:[1],color:['nude','pink'],fin:['solid'],french:'white',top:'gloss',deco:{type:['flower'],min:1,max:4}},
+  ref:{shape:'squoval',len:1,color:'nude',fin:'solid',french:'white',deco:{3:'flower'}},
+  asks:[['甲型要跟圖一樣嗎？','對，方圓、中等長度，太長我會戳到自己。','方圓、中長'],['花只要一朵嗎？','無名指一朵就好，多一兩朵也可愛啦。','無名指小花，白色法式邊']]},
+ {name:'阿芙',hand:{w:.88,l:1.05,nx:.89,ny:1.09,j:0,a:[0,0,0,0,-.03],t:'手指修長，甲床窄長'},look:{skin:'#e8bd9f',hair:'#2f2b33',cloth:'#5f8078',style:'long'},pay:1400,
+  old:{color:'red',deco:[]},hi:'先幫我卸掉舊的。這次要墨綠貓眼，橢圓形、中長，光帶要斜的，不要直的喔。',
+  want:{shape:['oval'],len:[1],color:['green'],fin:['cat'],diag:true,top:'gloss',deco:{max:0}},
+  ref:{told:true,shape:'oval',len:1,color:'green',fin:'cat',band:{x:0,y:-40,a:.62,t:'bar'},deco:{}},
+  asks:[['要加貼飾嗎？','不用，貓眼就很美了，加東西會搶戲。','不要貼飾'],['光帶要多斜？','大概斜對角那樣，五指方向一致最好。','光帶斜對角'],['上層要亮面還是霧面？','亮面，貓眼霧掉就不閃了。','上層亮面']]},
+];
+const ANY=[
+ {name:'林小姐',hand:{w:.9,l:1,nx:.94,ny:1,j:5,a:[.03,.02,.01,-.02,-.03],t:'手很骨感，指節明顯'},look:{skin:'#f1cdb6',hair:'#4a3b38',cloth:'#cdb79c',style:'bun'},pay:1000,old:{color:'blue',deco:['pearl','star','heart']},hi:'舊的先幫我卸。新的…都可以，你幫我配就好。',
+  want:{shape:['round','squoval'],len:[0],color:['milk','nude'],fin:['solid'],snag:true,deco:{max:0}},see:'米色風衣，識別證還掛在脖子上',
+  asks:[['平常工作會用到手嗎？','整天打鍵盤啊，指甲一長就一直按錯。','整天打字'],['公司對美甲有規定嗎？','是沒有…但我主管會看。','主管會看'],['喜歡亮晶晶的嗎？','看別人做很好看。','亮的是「別人」好看'],['最近有特別的活動嗎？','沒有，就上班下班。','沒活動'],['有喜歡的顏色嗎？','都可以啊。我衣服都差不多這種顏色。','衣服都是米色系'],['上次做得滿意嗎？','上次貼好多東西，洗頭一直勾到。','貼飾會勾頭髮']]},
+ {name:'周小姐',hand:{w:1,l:.97,nx:.98,ny:1.02,j:-1.6,a:[0,0,.01,.01,0],t:'手指柔軟勻稱'},look:{skin:'#f5d9c8',hair:'#8a5f4a',cloth:'#dba6ad',style:'long'},pay:1500,old:{color:'nude',deco:[]},hi:'先卸掉這個～新的我不知道耶，好看就好，你決定！',
+  want:{shape:['almond','oval'],len:[1,2],color:['pink','nude','white'],fin:['solid','glit'],deco:{type:['pearl','flower','gem','gold','bow','lace','shell'],min:1,max:8}},see:'粉色洋裝，手機殼上有珍珠',
+  asks:[['最近有特別的活動嗎？','週末要當伴娘，禮服是藕粉色的。','週末當伴娘，禮服藕粉'],['想要手看起來怎樣？','手指可以看起來長一點嗎？拍照會拍到。','想要手指顯長'],['平常工作會用到手嗎？','會打字，但這禮拜請假。','這週不用打字'],['喜歡亮晶晶的嗎？','一點點可以，不要像聖誕樹。','一點點亮可以'],['有喜歡的顏色嗎？','不要太深就好吧。','不要深色'],['上次做得滿意嗎？','上次太素了，我朋友說看不出來有做。','上次嫌太素']]},
+ {name:'小夜',hand:{w:1.12,l:.99,nx:1.16,ny:.95,j:2,a:[-.04,-.03,0,.03,.05],t:'手掌偏寬，甲床也寬'},look:{skin:'#ecc9b5',hair:'#23222c',cloth:'#4a4a59',style:'bob'},pay:1500,old:{color:'nude',deco:[]},hi:'這個卸掉。新的隨便，低調一點就好。',
+  want:{shape:['almond','oval','square'],len:[1,2],color:['black','grey','blue'],fin:['cat','glit'],deco:{type:['star','pearl','gem','bag','silver','sequin'],min:0,max:6}},see:'全身黑，但戴了五個銀戒指',
+  asks:[['你說的低調是？','就…不要粉紅色。','低調＝不要粉紅'],['喜歡亮晶晶的嗎？','暗暗的，轉到光才亮的那種還行。','轉到光才亮'],['最近有特別的活動嗎？','晚上要去看團。','晚上看團'],['戒指好好看，都戴銀的？','對，金的我不戴。','只戴銀飾'],['平常工作會用到手嗎？','我留長很久了，不要剪太短。','不要剪太短'],['上次做得滿意嗎？','上次做裸色，我媽很喜歡。','上次裸色，是媽媽喜歡']]},
+ {name:'艾琳',hand:{w:.96,l:1.01,nx:1,ny:1,j:.8,a:[0,.02,0,-.01,.01],t:'手型標準，甲床平整'},look:{skin:'#f4d6c4',hair:'#5a3a2c',cloth:'#efe3da',style:'long'},pay:1900,hi:'這張毛呢款我存好久了！就是小香風外套那種感覺，拜託你了。',
+  want:{shape:['squoval','square'],len:[1],color:['sakura','white','nude','pink','milk'],fin:['solid'],tech:'tweed',tcol:['sakura','white','pink','milk','nude'],deco:{type:['pearl','gold','bow','gem'],min:1,max:8}},
+  ref:{shape:'squoval',len:1,color:'sakura',fin:'solid',style:'tweed',matte:true,deco:{1:'pearl',3:'bow'}},
+  asks:[['五指都要做毛呢嗎？','對，全部都要，我要配外套。','五指都毛呢'],['要什麼顏色？','淡粉或米白，像圖上那樣。','淡粉、米白系'],['要加飾品嗎？','珍珠、金珠或蝴蝶結都可以，一兩個就很夠。','珍珠／金珠／緞帶結']]},
+ {name:'默默',hand:{w:.98,l:.84,nx:.95,ny:.92,j:0,a:[.02,.03,.01,-.02,-.02],t:'手小小的，手指偏短'},look:{skin:'#e9c3a8',hair:'#3d3a4a',cloth:'#8aa6bd',style:'bob'},pay:1700,hi:'想做暈染…像水彩在紙上化開那種，藍色的。',
+  want:{shape:['oval','round','almond'],len:[0,1],color:['white','nude','sakura','sky'],fin:['solid'],tech:'bloom',tcol:['blue','navy','sky'],top:'gloss',deco:{type:['foil','shell','dried','silver'],min:0,max:6}},
+  ref:{shape:'oval',len:1,color:'white',fin:'solid',style:'bloom',scol:'blue',deco:{2:'foil'}},
+  asks:[['底色要什麼？','白的或透透的，才看得出暈開。','白底或裸透底'],['五指都一樣嗎？','每指暈得不一樣才自然。','每指不同'],['上層要亮面嗎？','亮的，像有水。','上層亮面']]}
+];
+const ALL=[...GUESTS,...ANY],BRIEF=['帶圖來的','指定貓眼','都可以','你決定就好','隨便，低調點','想做毛呢','想做暈染'];
+const STEPS={
+ grind:['卸甲','磨掉上層','用卸甲機來回磨掉亮面和貼飾。同一處磨太久會發燙！'],
+ wrap:['卸甲','包卸甲棉','點每一指，包上沾了卸甲液的棉片和鋁箔。'],
+ scrape:['卸甲','推除殘膠','膠軟掉了，從指甲根部往前推乾淨。'],
+ soft:['保養','軟化甘皮','用軟化劑沿著指甲根部刷一圈，讓甘皮變軟。'],
+ push:['保養','推甘皮','沿著指甲根部慢慢推。推太快客人會痛！'],
+ trim:['保養','修倒刺','點一下翹起來的倒刺，把它剪掉。'],
+ shape:['修型','修型','先選甲型和長度，再拿銼刀在指甲前緣來回磨到虛線。磨過頭就回不去了。'],
+ buff:['修型','拋磨','在甲面上來回磨，磨到霧霧的，膠才抓得住。'],
+ prim:['前置','平衡液','薄薄刷過整個甲面，去除表面油脂和水分。'],
+ base:['前置','底膠','刷滿一層底膠，色膠才抓得住指甲。沾到皮膚會翹起來，要用清潔筆擦掉。'],
+ build:['前置','建構','點一下虛線圈放上建構膠，再往四周帶開，做出弧度。後建構會把貼飾包在裡面，不勾頭髮。'],
+ paint:['上色','上色彩繪','一指一指慢慢塗，塗好照小燈，會自動換下一指。四指都好了再照大燈，最後做大拇指。'],
+ top:['封層','上層膠','選亮面或霧面，刷滿後一樣先照小燈，再照大燈。'],
+ oil:['指緣油','指緣油','最後在指甲根部抹上指緣油，保養收尾。']
+};
+const GRID={grind:'gr',scrape:'sc',buff:'buff',prim:'prim',base:'bas',build:'bld',top:'tp'};
+const seq=()=>[...(S.g.old?['grind','wrap','scrape']:[]),'soft','push','trim','shape','buff','prim','base',...(S.bld=='pre'?['build']:[]),'paint',...(S.bld=='post'?['build']:[]),'top','oil'];
+const STAGES=['接待','卸甲','保養','修型','前置','上色','封層','指緣油','揭曉'];
+
+/* ---------- 指甲 ---------- */
+/* 指甲相對手指的大小、往指尖移多少 */
+const NS=.85,NUP=10,CW=56;
+const HW=32,H=60,N=33,PW=2*HW+8,PH=140;
+const BASEPOS=[[98,412,-.6,.94],[206,164,-.11,.88],[306,130,-.01,.92],[404,154,.09,.88],[494,230,.2,.74]],POS=BASEPOS.map(p=>[...p]);
+const base=t=>-24+32*Math.max(0,1-Math.abs(t)**2.3)**.56;
+/* 皮膚上的檢查點：甲根一圈＋兩側 */
+const RING=[...Array.from({length:9},(_,k)=>{const t=k/4-1;return [t*(HW+3),base(t)+6]}),...[-22,-34,-46,-56].flatMap(y=>[[-HW-5,y],[HW+5,y]])];
+function target(sh,len){const [,d,f]=SHAPES[sh],L=LENS[len][1],D=Math.min(d,L+12);return Array.from({length:N},(_,i)=>L-D*f(Math.min(1,Math.abs(i/(N-1)*2-1))))}
+const RS=4;
+function layer(w,h,x,y){const c=document.createElement('canvas');c.width=w*RS;c.height=h*RS;const g=c.getContext('2d',{willReadFrequently:true});g.scale(RS,RS);g.translate(x,y);g.lineCap=g.lineJoin='round';return [c,g]}
+function newNail(i){
+ const [c,g]=layer(PW,PH,HW+4,H+66),[ac,ga]=layer(PW,PH,HW+4,H+66),[oc,go]=layer(CW*2,106,CW,66);go.beginPath();go.rect(-CW,-60,CW*2,100);go.clip();
+ const p=rnd(0,6),y=Array.from({length:N},(_,k)=>47+3*Math.sin(k*.5+p)+rnd(-1.6,1.6)-7*Math.abs(k/(N-1)*2-1)**6);
+ return {i,spk:Array.from({length:230},()=>[rnd(-HW,HW),rnd(-H-46,10),rnd(.35,1),Math.random()]),x:at(POS[i],0,-NUP)[0],cy:at(POS[i],0,-NUP)[1],a:POS[i][2],sx:POS[i][3]*NS*HAND.nx,sy:POS[i][3]*NS*HAND.ny,ac,ga,oc,go,ov:Array(RING.length).fill(0),ovc:0,tk:{},tkc:null,y,y0:[...y],soft:Array(9).fill(0),cut:Array(9).fill(1),oil:Array(9).fill(0),
+  hang:(i%2?[-1]:[1,-1]).map(d=>({d,y:rnd(-16,-4),off:false})),buff:Array(24).fill(0),c,g,cov:Array(40).fill(null),color:null,fin:null,band:null,french:null,deco:[],art:false,cure:0,fl:0,old:null,foil:0,heat:0,dent:null,bead:false,tpk:null,...Object.fromEntries(['prim','bas','bld','tp','gr','sc'].map(k=>[k,Array(24).fill(0)]))};
+}
+const covPt=k=>[(k%5-2)*HW*.38,-(H+22)+Math.floor(k/5)*11];
+const colTop=(n,x)=>n.y[clamp(Math.round((x/HW+1)/2*(N-1)),0,N-1)];
+const inside=(n,x,y)=>Math.abs(x)<=HW&&y<=base(x/HW)+2&&y>=-(H+colTop(n,x))-2;
+const gp=k=>[(k%4-1.5)*17,-Math.floor(k/4)*15+2];
+function outline(g,n){const a=i=>n.y[clamp(i,0,N-1)],Y=i=>i<2||i>N-3?a(i):(a(i-2)+2*a(i-1)+3*a(i)+2*a(i+1)+a(i+2))/9;g.beginPath();for(let k=0;k<=36;k++){const t=Math.sin((k/36-.5)*Math.PI);g.lineTo(t*HW,base(t))}for(let i=N-1;i>=0;i--)g.lineTo((i/(N-1)*2-1)*HW,-(H+Y(i)));g.closePath()}
+const tint=(h,t,to=255)=>'#'+[1,3,5].map(i=>Math.round(parseInt(h.substr(i,2),16)*(1-t)+to*t).toString(16).padStart(2,'0')).join('');
+/* 柔邊：把圖形畫在畫面外，只留下模糊的影子（Safari 沒有 canvas filter，用這招） */
+function soft(g,col,b,path,dx=0,dy=0,line=0){const t=g.getTransform(),m=Math.hypot(t.a,t.b),OFF=6000;g.save();g.shadowColor=col;g.shadowBlur=b*2*m;g.shadowOffsetX=OFF+dx*m;g.shadowOffsetY=dy*m;g.setTransform(new DOMMatrix([1,0,0,1,-OFF,0]).multiply(t));path(g);if(line){g.lineWidth=line;g.lineCap=g.lineJoin='round';g.strokeStyle='#000';g.stroke()}else{g.fillStyle='#000';g.fill()}g.restore()}
+const grad=(g,x0,y0,x1,y1,...c)=>{const q=g.createLinearGradient(x0,y0,x1,y1);c.forEach(([o,k])=>q.addColorStop(o,k));return q};
+function shade(hex,d){return '#'+[1,3,5].map(i=>clamp(parseInt(hex.substr(i,2),16)+d,0,255).toString(16).padStart(2,'0')).join('')}
+function dab(n,x0,y0,x1,y1,w,col,fin){const g=n.g;g.strokeStyle=COLORS[col][1];g.lineWidth=w;g.beginPath();g.moveTo(x0,y0);g.lineTo(x1+.01,y1);g.stroke();
+ if(fin&&fin!='solid')for(let k=0;k<(fin=='glit'?7:4);k++){g.fillStyle=fin=='glit'?['#fff','#ffeec2','#ffffffaa'][k%3]:shade(COLORS[col][1],45)+'88';const r=rnd(.4,fin=='glit'?1.3:.8);g.beginPath();g.arc(x1+rnd(-w/2.2,w/2.2),y1+rnd(-w/2.2,w/2.2),r,0,TAU);g.fill()}}
+function cover(n,x,y,r,col,fin){for(let k=0;k<40;k++){const [a,b]=covPt(k);if(Math.hypot(a-x,b-y)<r)n.cov[k]=col+'|'+fin}tally(n)}
+function lab(h){let [r,g,b]=[1,3,5].map(i=>{const v=parseInt(h.substr(i,2),16)/255;return v>.04045?((v+.055)/1.055)**2.4:v/12.92});const f=t=>t>.008856?Math.cbrt(t):7.787*t+16/116,x=f((.4124*r+.3576*g+.1805*b)/.9505),y=f(.2126*r+.7152*g+.0722*b),z=f((.0193*r+.1192*g+.9505*b)/1.089);return [116*y-16,500*(x-y),200*(y-z)]}
+const near=(k,want)=>k&&COLORS[k]?Math.max(...want.map(w=>{const a=lab(COLORS[k][1]),b=lab(COLORS[w][1]);return clamp(1-(Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])-11)/26,.1)})):.1;
+function blend(d){const ks=Object.entries(d),t=ks.reduce((a,e)=>a+e[1],0);if(!t)return '#ffffff';return '#'+[1,3,5].map(i=>Math.round(Math.exp(ks.reduce((a,[k,n])=>a+n*Math.log(Math.max(8,parseInt(COLORS[k][1].substr(i,2),16))),0)/t)).toString(16).padStart(2,'0')).join('')}
+function tally(n){const m={};let t=0;for(let k=0;k<40;k++){const [x,y]=covPt(k);if(!inside(n,x,y))continue;t++;if(n.cov[k])m[n.cov[k]]=(m[n.cov[k]]||0)+1}
+ const e=Object.entries(m).sort((a,b)=>b[1]-a[1])[0];n.full=Object.values(m).reduce((a,b)=>a+b,0)/(t||1);if(e){[n.color,n.fin]=e[0].split('|')}else n.color=n.fin=null;if(n.fin!='cat')n.band=null}
+function flood(n,col,fin){for(let y=-(H+48);y<14;y+=9)for(let x=-HW;x<=HW;x+=12)dab(n,x,y,x+6,y,20,col,fin);n.cov.fill(col+'|'+fin);clear(n.ac,n.ga);n.kc=null;n.tk={};n.french=null;n.dent=null;n.cure=0;tally(n)}
+function french(n,col){const g=n.ga;g.save();g.fillStyle=COLORS[col][1];g.beginPath();g.moveTo(-HW-4,-H+10);g.quadraticCurveTo(0,-H-13,HW+4,-H+10);g.lineTo(HW+4,-H-66);g.lineTo(-HW-4,-H-66);g.fill();g.restore();n.french=col}
+function deco(g,t,x,y,s=1){g.save();g.translate(x,y);g.scale(s,s);
+ if(t=='flower'){for(let k=0;k<5;k++){g.save();g.rotate(k*TAU/5);g.fillStyle=grad(g,0,-12,0,0,[0,'#ffffff'],[.6,'#fdf1ee'],[1,'#e9b9b4']);g.beginPath();g.ellipse(0,-6.2,4.4,5.8,0,0,TAU);g.fill();g.strokeStyle='#c98f8a66';g.lineWidth=.5;g.stroke();g.restore()}const q=g.createRadialGradient(-1,-1,.2,0,0,3.2);q.addColorStop(0,'#fff3c4');q.addColorStop(1,'#cf9430');g.fillStyle=q;g.beginPath();g.arc(0,0,2.9,0,TAU);g.fill()}
+ if(t=='pearl'){const q=g.createRadialGradient(-2,-2.4,.3,0,0,6);q.addColorStop(0,'#ffffff');q.addColorStop(.35,'#fbf3ee');q.addColorStop(.8,'#d9c3bd');q.addColorStop(1,'#b99f9b');g.fillStyle=q;g.beginPath();g.arc(0,0,5.6,0,TAU);g.fill();g.fillStyle='#ffffffb0';g.beginPath();g.ellipse(2,3,2.2,1,-.6,0,TAU);g.fill()}
+ if(t=='gem'){const R=6.6,q=g.createRadialGradient(-2,-2,.5,0,0,R);q.addColorStop(0,'#ffffff');q.addColorStop(.6,'#dfe9f2');q.addColorStop(1,'#93a7bb');g.fillStyle=q;g.beginPath();g.arc(0,0,R,0,TAU);g.fill();for(let k=0;k<8;k++){const a=k*TAU/8,b=a+TAU/8;g.fillStyle=k%2?'#ffffffd0':'#6f88a266';g.beginPath();g.moveTo(3*Math.cos(a),3*Math.sin(a));g.lineTo(R*Math.cos((a+b)/2),R*Math.sin((a+b)/2));g.lineTo(3*Math.cos(b),3*Math.sin(b));g.fill()}g.fillStyle='#ffffffe6';g.beginPath();for(let k=0;k<8;k++)g.lineTo(2.7*Math.cos(k*TAU/8),2.7*Math.sin(k*TAU/8));g.fill();g.strokeStyle='#c9a35a';g.lineWidth=.8;g.beginPath();g.arc(0,0,R,0,TAU);g.stroke();g.strokeStyle='#fff';g.lineWidth=.8;g.beginPath();g.moveTo(-7,-4);g.lineTo(-1,-4);g.moveTo(-4,-7);g.lineTo(-4,-1);g.stroke()}
+ if(t=='bag'){g.fillStyle=grad(g,-4,-7,4,7,[0,'#ffffff'],[.5,'#c4d3e0'],[1,'#8ea3b8']);g.fillRect(-4,-7,8,14);g.fillStyle='#ffffffcc';g.beginPath();g.moveTo(-4,-7);g.lineTo(4,-7);g.lineTo(2,-4.6);g.lineTo(-2,-4.6);g.fill();g.fillStyle='#6f88a255';g.beginPath();g.moveTo(4,-7);g.lineTo(4,7);g.lineTo(2,4.6);g.lineTo(2,-4.6);g.fill();g.fillStyle='#ffffff90';g.fillRect(-2,-4.6,1.6,9.2);g.strokeStyle='#c9a35a';g.lineWidth=.8;g.strokeRect(-4,-7,8,14)}
+ if(t=='gold'||t=='silver'){const G=t=='gold',q=g.createRadialGradient(-1.2,-1.4,.2,0,0,3.8);q.addColorStop(0,'#fffdf2');q.addColorStop(.35,G?'#f1cf78':'#e8ebef');q.addColorStop(.8,G?'#b8842c':'#959da8');q.addColorStop(1,G?'#8a5c18':'#6d7580');g.fillStyle=q;g.beginPath();g.arc(0,0,3.5,0,TAU);g.fill()}
+ if(t=='lace'){g.strokeStyle='#fffdfb';g.fillStyle='#fffdfb';g.lineWidth=1.1;g.beginPath();g.moveTo(-34,-4);g.lineTo(34,-4);g.moveTo(-34,-1.4);g.lineTo(34,-1.4);g.stroke();for(let x=-32;x<=32;x+=8){g.beginPath();g.arc(x,-1.4,4,0,Math.PI);g.stroke();g.beginPath();g.arc(x,3,1.5,0,TAU);g.stroke();g.beginPath();g.arc(x+4,-2.7,.9,0,TAU);g.fill();for(const e of [-2.6,0,2.6]){g.beginPath();g.arc(x+e,5.6-Math.abs(e)*.5,.7,0,TAU);g.fill()}}}
+ if(t=='fluff'){for(let k=0;k<150;k++){const a=k*2.39996,R=11.5*Math.sqrt((150-k)/150)*(1+.14*Math.sin(k*7.3));g.strokeStyle=k<50?'#e3c3c4':k<105?'#f6e6e5':'#ffffff';g.lineWidth=.75;g.beginPath();g.moveTo(0,0);g.quadraticCurveTo(R*.8*Math.cos(a+.12),R*.8*Math.sin(a+.12),R*Math.cos(a+.2),R*Math.sin(a+.2));g.stroke()}}
+ if(t=='bow'){for(const d of [-1,1]){g.fillStyle=grad(g,0,-6,d*10,6,[0,'#b06a78'],[.4,'#f6cdd2'],[1,'#d48f9c']);g.beginPath();g.moveTo(0,0);g.bezierCurveTo(d*3,-9,d*13,-9,d*11.500,-1);g.bezierCurveTo(d*12,6,d*4,5,0,0);g.fill();g.fillStyle='#d795a1';g.beginPath();g.moveTo(0,0);g.lineTo(d*7.500,10);g.lineTo(d*4,9);g.lineTo(d*2.500,11);g.closePath();g.fill()}g.fillStyle='#f3bfc6';g.beginPath();g.roundRect(-2.4,-2.8,4.8,5.6,1.6);g.fill()}
+ if(t=='shell'){g.fillStyle=grad(g,-8,-6,8,6,[0,'#f7e3f0'],[.3,'#c9eee6'],[.55,'#fdf6e4'],[.8,'#d9c9f2'],[1,'#f6cfdc']);g.beginPath();[[-8,-1],[-4,-6],[2,-4],[7,-6],[8,1],[3,5],[-2,4],[-6,6]].forEach(p=>g.lineTo(...p));g.closePath();g.fill();g.strokeStyle='#ffffffcc';g.lineWidth=.7;g.beginPath();g.moveTo(-6,2);g.lineTo(-1,-2);g.lineTo(6,-1);g.moveTo(-1,-2);g.lineTo(1,4);g.stroke()}
+ if(t=='sequin'){g.fillStyle=grad(g,-4,-4,4,4,[0,'#fbe9ff'],[.4,'#b9d8ff'],[.7,'#ffe3b8'],[1,'#d59fd6']);g.beginPath();g.arc(0,0,4.2,0,TAU);g.fill();g.fillStyle='#ffffffd0';g.beginPath();g.ellipse(-1.300,-1.500,1.700,.9,-.7,0,TAU);g.fill();g.fillStyle='#7a5a7a66';g.beginPath();g.arc(0,0,.7,0,TAU);g.fill()}
+ if(t=='dried'){g.strokeStyle='#8d8a55';g.lineWidth=.9;g.beginPath();g.moveTo(-2,11);g.quadraticCurveTo(1,2,0,-9);g.moveTo(0,4);g.lineTo(-6,-2);g.moveTo(0,1);g.lineTo(6,-5);g.stroke();[[0,-10,'#b78fc0'],[-6.500,-3,'#d9a2b4'],[6.500,-6,'#c79bd0'],[-2,-5,'#e0b56a'],[3,-1,'#b78fc0']].forEach(([a,b,c])=>{g.fillStyle=c;for(let k=0;k<5;k++){g.beginPath();g.ellipse(a+1.900*Math.cos(k*TAU/5),b+1.900*Math.sin(k*TAU/5),1.500,1.100,k*TAU/5,0,TAU);g.fill()}g.fillStyle='#fff0c0';g.beginPath();g.arc(a,b,.8,0,TAU);g.fill()})}
+ if(t=='foil'){g.fillStyle=grad(g,-7,-6,7,6,[0,'#fff2bf'],[.35,'#d9a840'],[.55,'#fbe6a0'],[1,'#a8751f']);g.beginPath();[[-7,-2],[-2,-6],[3,-3],[7,-5],[5,2],[8,6],[0,4],[-5,6]].forEach(p=>g.lineTo(...p));g.closePath();g.fill();g.strokeStyle='#fffbe2aa';g.lineWidth=.7;g.beginPath();g.moveTo(-5,3);g.lineTo(0,-2);g.lineTo(6,1);g.stroke()}
+ if(t=='heart'){const q=g.createRadialGradient(-3,-4,.5,0,0,10);q.addColorStop(0,'#f59a97');q.addColorStop(.5,'#c93f4b');q.addColorStop(1,'#8c1f31');g.fillStyle=q;g.beginPath();g.moveTo(0,7);g.bezierCurveTo(-12,-2,-5,-11,0,-4);g.bezierCurveTo(5,-11,12,-2,0,7);g.fill();g.fillStyle='#ffffffc0';g.beginPath();g.ellipse(-3.6,-3.6,1.8,1,-.7,0,TAU);g.fill()}
+ if(t=='star'){g.fillStyle=grad(g,-6,-7,6,7,[0,'#ffffff'],[.45,'#c9cdd6'],[.55,'#f7f8fb'],[1,'#8d93a1']);g.beginPath();for(let k=0;k<10;k++){const r=k%2?3.2:8;g.lineTo(r*Math.sin(k*Math.PI/5),-r*Math.cos(k*Math.PI/5))}g.closePath();g.fill()}
+ g.restore()}
+/* ---------- 彩繪技法（畫在 ga 這一層） ---------- */
+const mark=(n,k,v,col)=>{n.tk[k]=(n.tk[k]||0)+v;n.tkc=[...new Set([...(n.tkc||[]),col])];n.art=true;n.cure=0};
+/* 蕾絲筆：長毛（粗一點、連續）和短毛（更細、會斷墨）交錯 */
+const GAP=1.35,hairs=(g,c,k,a,b)=>{const long=k%2==0;if(!long&&Math.random()<.16)return;g.strokeStyle=long?c:tint(c,.12);g.globalAlpha=long?.96:.72;g.lineWidth=long?.8:.46;g.beginPath();g.moveTo(...a);g.lineTo(...b);g.stroke();g.globalAlpha=1};
+function laceLine(g,x0,y0,x1,y1,c,N){const d=Math.hypot(x1-x0,y1-y0),ux=(x1-x0)/d,uy=(y1-y0)/d,ph=rnd(0,6);for(let k=0;k<N;k++){const o=(k-(N-1)/2)*GAP,pt=t=>{const w=o+.5*Math.sin(t*.09+ph)+.12*Math.sin(t*.5+k);return [x0+ux*t-uy*w,y0+uy*t+ux*w]};for(let t=k%2?rnd(2,6):0;t<d;t+=4)hairs(g,c,k,pt(t),pt(Math.min(d,t+4)))}}
+function bloomer(x,y,c,R){/* 水彩：同一團顏色疊很多層、每層邊緣都不一樣 */
+ const M=22,seed=Array.from({length:M},()=>rnd(.55,1.15)),soften=a=>a.map((v,i)=>(a[(i+M-1)%M]+2*v+a[(i+1)%M])/4),b0=soften(soften(seed)),ex=rnd(.8,1.25),ro=rnd(0,TAU);
+ const blob=(g,k,j)=>{const P=b0.map((v,i)=>{const t=i/M*TAU,q=R*k*(v+rnd(-j,j));return [x+q*Math.cos(t+ro)*ex,y+q*Math.sin(t+ro)/ex]});g.beginPath();P.forEach((p,i)=>{const n=P[(i+1)%M],m=[(p[0]+n[0])/2,(p[1]+n[1])/2];i?g.quadraticCurveTo(...p,...m):g.moveTo(...m)});g.quadraticCurveTo(...P[0],(P[0][0]+P[1][0])/2,(P[0][1]+P[1][1])/2);g.closePath()};
+ const T=[];for(let i=12;i>=0;i--)T.push(g=>{g.fillStyle=c+'17';blob(g,1.12-i*.062,.1+.008*i);g.fill()});
+ T.push(g=>{const q=g.createRadialGradient(x,y,R*.5,x,y,R*1.5);q.addColorStop(0,c+'2c');q.addColorStop(1,c+'00');g.fillStyle=q;g.beginPath();g.arc(x,y,R*1.5,0,TAU);g.fill()});
+ for(let i=0;i<3;i++)T.push(g=>{g.strokeStyle=shade(c,-22)+'16';g.lineWidth=rnd(1,2.4);blob(g,1.02-i*.06,.06);g.stroke()});
+ return T}
+const bloom=(g,x,y,c,R)=>bloomer(x,y,c,R).forEach(f=>f(g));
+/* 點色：一滴濕色膠，點下去就自己慢慢暈開 */
+const flush=n=>{(n.grow||[]).forEach(T=>T.forEach(f=>f(n.ga)));n.grow=[]};
+function grow(){let on=0;S.nails.forEach(n=>{if(n.grow?.length){on=1;const now=performance.now();if(now-(n.gt||0)<60)return;n.gt=now;n.grow.forEach(T=>T.shift()(n.ga));n.grow=n.grow.filter(T=>T.length)}});return on}
+function drip(n,x,y,c){for(const [dx,dy,k,q] of [[0,0,rnd(11,14),c],[rnd(-6,6),rnd(-6,6),rnd(7,10),shade(c,-24)],[rnd(-9,9),rnd(-9,9),rnd(7,11),tint(c,.3)]])(n.grow=n.grow||[]).push(bloomer(x+dx,y+dy,q,k));if(calm)flush(n)}
+/* 細筆暈開：把筆下的色膠帶著走，越拖越淡 */
+const smC=document.createElement('canvas'),smG=smC.getContext('2d');
+function smudge(n,x0,y0,x,y,R,al){const w=Math.round(2*R*RS),g=n.ga;smC.width=smC.height=w;smG.drawImage(n.ac,(x0-R+HW+4)*RS,(y0-R+H+66)*RS,w,w,0,0,w,w);const q=smG.createRadialGradient(w/2,w/2,0,w/2,w/2,w/2);q.addColorStop(0,'#000');q.addColorStop(.45,'#000c');q.addColorStop(1,'#0000');smG.globalCompositeOperation='destination-in';smG.fillStyle=q;smG.fillRect(0,0,w,w);
+ g.save();g.globalCompositeOperation='destination-out';const e=g.createRadialGradient(x0,y0,0,x0,y0,R);e.addColorStop(0,'rgba(0,0,0,'+al*.3+')');e.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=e;g.beginPath();g.arc(x0,y0,R,0,TAU);g.fill();g.globalCompositeOperation='source-over';g.globalAlpha=al;g.drawImage(smC,x-R,y-R,2*R,2*R);g.restore()}
+const lowC=document.createElement('canvas'),lowG=lowC.getContext('2d');
+function haze(n,x,y,R,al){const g=n.ga,w=Math.round(2*R*RS),m=10;smC.width=smC.height=w;lowC.width=lowC.height=m;lowG.drawImage(n.ac,(x-R+HW+4)*RS,(y-R+H+66)*RS,w,w,0,0,m,m);smG.imageSmoothingQuality='high';smG.drawImage(lowC,0,0,m,m,0,0,w,w);
+ const mask=c=>{const q=c.createRadialGradient(w/2,w/2,w*.12,w/2,w/2,w/2);q.addColorStop(0,'#000');q.addColorStop(1,'#0000');return q};smG.globalCompositeOperation='destination-in';smG.fillStyle=mask(smG);smG.fillRect(0,0,w,w);
+ g.save();g.globalCompositeOperation='destination-out';const e=g.createRadialGradient(x,y,R*.24,x,y,R);e.addColorStop(0,`rgba(0,0,0,${al})`);e.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=e;g.beginPath();g.arc(x,y,R,0,TAU);g.fill();g.globalCompositeOperation='lighter';g.globalAlpha=al;g.drawImage(smC,x-R,y-R,2*R,2*R);g.restore()}
+function melt(n,x0,y0,x,y,i,w=1.9){smudge(n,x0,y0,x,y,w,w<3?.8:.6);if(i%Math.max(1,Math.round(2.6/(w*.4)))==0)haze(n,x,y,17,.3)}
+function swirl(n,x,y,a,len){for(let i=0;i<len;i++){const X=x+.8*Math.cos(a),Y=y+.8*Math.sin(a);melt(n,x,y,X,Y,i);x=X;y=Y;a+=rnd(-.16,.16)+.035}}
+function sponge(g,x,y,c,R=13,k=60){g.fillStyle=c;for(let i=0;i<k;i++){const a=rnd(0,TAU),d=R*Math.random()**.8;g.globalAlpha=.34;g.beginPath();g.arc(x+d*Math.cos(a),y+d*Math.sin(a),rnd(.5,1.5),0,TAU);g.fill()}g.globalAlpha=1}
+function stitch(g,x,y,a,c){g.save();g.translate(x,y);g.rotate(a);g.strokeStyle=g.fillStyle=c;g.lineWidth=.9;g.beginPath();g.arc(0,0,3.2,0,Math.PI);g.stroke();g.beginPath();g.arc(0,3.900,1.150,0,TAU);g.stroke();g.beginPath();g.moveTo(-3.200,0);g.lineTo(3.200,0);g.moveTo(-3.200,-2);g.lineTo(3.200,-2);g.stroke();g.beginPath();g.arc(-3.200,3,.75,0,TAU);g.fill();g.restore()}
+function vein(g,x,y,a,c,w){g.strokeStyle=c;for(let i=0;i<26;i++){const X=x+Math.cos(a)*4,Y=y+Math.sin(a)*4;g.lineWidth=w*rnd(.4,1.2);g.beginPath();g.moveTo(x,y);g.lineTo(X,Y);g.stroke();if(w>.8&&Math.random()<.1)vein(g,X,Y,a+rnd(-1,1),c,w*.45);x=X;y=Y;a+=rnd(-.38,.38)}}
+function style(n,k,col){const g=n.ga,c=COLORS[col][1],lite=k=='tweed'||k=='check';if((n.full||0)<.5)flood(n,lite?col:'nude','solid');clear(n.ac,g);n.kc=null;n.tk={};n.tkc=null;n.french=null;const L=-(H+50);
+ if(k=='tweed'){g.fillStyle=tint(c,.12);g.fillRect(-HW-4,L,PW,150);const P=[c,'#fffaf4',tint(c,.35),shade(c,-34),'#fffaf4'];const deep=COLORS[col][0]=='奶白'||COLORS[col][0]=='墨黑'?'#6b6468':shade(c,-118);[['#fffaf4',5],[shade(c,-34),7],[deep,3],['#fffaf4',7]].forEach(([k,N],q)=>{for(let y=L+q*5;y<16;y+=20)laceLine(g,-HW-3,y,HW+3,y+rnd(-1,1),k,N);for(let x=-HW+4+q*4.500;x<HW+6;x+=18)laceLine(g,x,L,x+rnd(-1,1),16,k,N)});g.lineWidth=.9;g.setLineDash([3.400,2.200]);for(const y of [-84,-44,-4]){g.strokeStyle='#c99a45';g.beginPath();g.moveTo(-HW,y);g.lineTo(HW,y+.5);g.stroke()}for(const x of [-12,24]){g.strokeStyle='#c99a45';g.beginPath();g.moveTo(x,L);g.lineTo(x,14);g.stroke()}g.setLineDash([])}
+ if(k=='bloom'){const C=[c,shade(c,-46),tint(c,.35),c];for(let i=0;i<9;i++)bloom(g,[-18,16,-2][i%3]+rnd(-6,6),-94+i*12.500+rnd(-4,4),C[i%4],rnd(13,20));for(let i=0;i<5;i++)swirl(n,rnd(-24,24),-86+i*18,rnd(0,TAU),42);vein(g,-30,rnd(-70,-30),rnd(-.5,.5),'#c99a45aa',.7)}
+ if(k=='omb'){g.fillStyle=grad(g,0,-H-32,0,-16,[0,c],[.3,c+'e0'],[1,c+'00']);g.fillRect(-HW-4,L,PW,H+40);for(let i=0;i<26;i++)sponge(g,rnd(-HW,HW),rnd(-62,-28),c,9,9)}
+ if(k=='marble'){for(let i=0;i<5;i++)bloom(g,rnd(-24,24),rnd(-86,0),i%2?'#ffffff':tint(c,.55),rnd(14,24));for(let i=0;i<3;i++)vein(g,rnd(-34,-20),rnd(-92,-6),rnd(-.8,.8),shade(c,-20)+'cc',1.300);vein(g,-32,rnd(-60,-30),.3,'#c99a45cc',.8)}
+ if(k=='check'){g.fillStyle=shade(c,-40)+'70';for(let x=-27;x<HW;x+=18)g.fillRect(x,L,7,150);for(let y=L+4;y<12;y+=18)g.fillRect(-HW-4,y,PW,7);g.strokeStyle='#fffaf4d0';g.lineWidth=.8;for(let x=-14.500;x<HW;x+=18){g.beginPath();g.moveTo(x,L);g.lineTo(x,14);g.stroke()}for(let y=L+16.500;y<12;y+=18){g.beginPath();g.moveTo(-HW-4,y);g.lineTo(HW+4,y);g.stroke()}}
+ if(k=='lace'){for(const [y0,b] of [[-H-6,12],[-H+12,12]])for(let i=0;i<=11;i++){const u=i/5.500-1;stitch(g,u*34,y0+b*u*u,.62*u,'#fffdfb')}g.fillStyle='#fffdfb55';g.beginPath();g.moveTo(-36,-H+4);g.quadraticCurveTo(0,-H-22,36,-H+4);g.lineTo(36,L);g.lineTo(-36,L);g.fill()}
+ mark(n,k,999,col)}
+const clear=(c,g)=>{g.save();g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,c.width,c.height);g.restore()};
+/* 溢膠：畫到皮膚上的部分 */
+function spill(n,x0,y0,x,y,w,col){if(y<-H-20)return;const g=n.go;g.strokeStyle=col;g.lineWidth=w;g.beginPath();g.moveTo(x0,y0);g.lineTo(x+.01,y);g.stroke();RING.forEach(([a,b],k)=>{if(Math.hypot(a-x,b-y)<w/2-1){n.ov[k]=1;n.ovc=0}})}
+function wash(n,x0,y0,x,y,d){const g=n.go;g.save();g.globalCompositeOperation='destination-out';g.globalAlpha=n.ovc?.12:1;g.lineWidth=15;g.beginPath();g.moveTo(x0,y0);g.lineTo(x+.01,y);g.stroke();g.restore();if(step()=='paint'&&n.cure<2&&inside(n,x,y)){const h=n.ga;h.save();h.beginPath();h.arc(x,y,6.5,0,TAU);h.clip();h.clearRect(x-7,y-7,14,14);h.restore()}RING.forEach(([a,b],k)=>{if(n.ov[k]&&Math.hypot(a-x,b-y)<10)n.ov[k]=n.ovc?Math.max(0,n.ov[k]-d*.035):0})}
+const messy=ns=>ns.filter(n=>avg(n.ov)>.05).map(n=>FINGERS[n.i]);
+/* 貓眼光的形狀：回傳離光最亮處的距離（0～1） */
+function glow(q,x,y){const X=x-q.x,Y=y-q.y,u=X*Math.cos(q.a)+Y*Math.sin(q.a),t=q.t||'bar',R=Math.hypot(X,Y);return t=='bar'?Math.abs(u)/22:t=='wide'?Math.abs(u)/40:t=='twin'?Math.min(Math.abs(u-10),Math.abs(u+10))/12:t=='bead'?R/27:Math.abs(Math.hypot(X,Y*.9)-25)/13+(Y>6?(Y-6)/14:0)}
+function drawNail(g,n,skin,clean){const L=clean===2?-1:clean||!S.flip?1:-1,z0=clean?1:clamp(1.5/view[2],.36,1),lit=f=>{g.save();g.scale(L,1);f();g.restore()};
+ g.save();g.translate(n.x,n.cy);g.rotate(n.a);g.scale(n.sx,n.sy);
+ if(!clean&&n.ov.some(Boolean)){g.save();const m=Math.hypot(g.getTransform().a,g.getTransform().b);g.shadowColor='rgba(110,40,40,.55)';g.shadowBlur=2.4*m;g.shadowOffsetY=.8*m;g.drawImage(n.oc,-CW,-66,CW*2,106);g.restore()}
+ const tip=H+avg(n.y.slice(N/2-4,N/2+5));
+ soft(g,'rgba(92,44,34,.42)',3.5,g=>outline(g,n),3,4);
+ g.save();outline(g,n);g.clip();
+ lit(()=>{g.fillStyle=grad(g,-HW,0,HW,0,[0,'#f9ddd3'],[.35,'#f7cfc4'],[1,'#e3a498']);g.fillRect(-HW-2,-H-70,2*HW+4,H+90)});
+ soft(g,'rgba(255,246,240,.8)',2.5,g=>{g.beginPath();g.ellipse(0,3,16,12,0,0,TAU)});
+ soft(g,'#fdf5ec',2,g=>{g.beginPath();g.moveTo(-HW-9,-H+7);g.quadraticCurveTo(0,-H-9,HW+9,-H+7);g.lineTo(HW+9,-H-90);g.lineTo(-HW-9,-H-90)});
+ const bf=n.buff.reduce((a,c)=>a+c,0)/24;if(bf&&!n.color){g.fillStyle=`rgba(255,255,255,${bf*.42})`;g.fillRect(-HW,-H-60,2*HW,H+80);g.strokeStyle=`rgba(150,130,125,${bf*.35})`;g.lineWidth=.7;for(let k=-9;k<10;k++){g.beginPath();g.moveTo(k*7-10,10);g.lineTo(k*7+16,-H-40);g.stroke()}}
+ const coat=(k,c)=>{g.fillStyle=c;g.beginPath();n[k].forEach((v,i)=>{if(v){const [x,y]=gp(i);for(const e of i>19?[0,-13,-26]:[0]){g.moveTo(x+12,y+e);g.arc(x,y+e,12,0,TAU)}}});g.fill()},dome=()=>{const f=avg(n.bld);if(n.color&&(step()!='build'||f>.95))return;coat('bld',n.color?'rgba(255,255,255,.1)':'rgba(255,232,224,.16)');if(n.bead){const q=g.createRadialGradient(-6,-40,1,0,-34,14+26*f);q.addColorStop(0,'rgba(255,255,255,.42)');q.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=q;g.fillRect(-HW,-110,2*HW,130)}};
+ if(!n.color){coat('prim','rgba(176,214,232,.3)');coat('bas','rgba(255,250,240,.28)')}
+ if(S.bld=='pre'&&!n.color)dome();
+ g.drawImage(n.c,-HW-4,-H-66,PW,PH);
+ if(n.old){const f=Math.min(1,avg(n.gr.map(v=>Math.min(1,v))));coat('gr','rgba(238,230,224,.34)');if(f){g.strokeStyle=`rgba(255,255,255,${.4*f})`;g.lineWidth=.8;for(let k=-8;k<9;k++){g.beginPath();g.moveTo(k*8-8,8);g.lineTo(k*8+12,-H-50);g.stroke()}}if(f<.6)lit(()=>{g.strokeStyle='rgba(255,255,255,.7)';g.lineWidth=5;g.lineCap='round';g.beginPath();g.moveTo(-HW*.6,-20);g.quadraticCurveTo(-HW*.72,-38,-HW*.55,-H);g.stroke()})}
+ if(n.fin=='cat'){const q0=n.band||{x:0,y:-42,a:.5,dim:1},c=COLORS[n.color][1],dx=calm||!ptr||clean?0:clamp((ptr.x-n.x)*.03,-6,6),q={...q0,x:q0.x+dx},t=q.t||'bar',m=tint(c,.24),hi=tint(c,.86),all=()=>g.fillRect(-HW-2,-H-70,2*HW+4,H+90);
+  g.fillStyle=shade(c,-42)+'c4';all();
+  if(q.dim){g.save();g.translate(q.x,q.y);g.rotate(q.a);g.fillStyle=grad(g,-44,0,44,0,[0,m+'00'],[.5,m+'66'],[1,m+'00']);g.fillRect(-44,-150,88,300);g.restore()}
+  else if(t=='bead'){let e=g.createRadialGradient(q.x,q.y,0,q.x,q.y,34);e.addColorStop(0,hi+'ff');e.addColorStop(.2,hi+'e0');e.addColorStop(.45,m+'c0');e.addColorStop(.75,m+'55');e.addColorStop(1,m+'00');g.fillStyle=e;all();soft(g,'rgba(255,255,255,.9)',2,g=>{g.beginPath();g.ellipse(q.x-5*L,q.y-5*L,5,3.4,-.7,0,TAU)})}
+  else if(t=='moon'){g.save();g.beginPath();g.rect(-HW-2,-H-70,2*HW+4,q.y+H+80);g.clip();soft(g,m+'d0',7,g=>{g.beginPath();g.ellipse(q.x,q.y,25,27,0,Math.PI,TAU)},0,0,17);soft(g,hi+'f0',2.4,g=>{g.beginPath();g.ellipse(q.x,q.y,25,27,0,Math.PI*1.04,TAU*.98)},0,0,5);g.restore()}
+  else{const w=t=='wide'?46:27;for(const o of t=='twin'?[-10,10]:[0]){g.save();g.translate(q.x,q.y);g.rotate(q.a);g.translate(o,0);if(t=='twin')g.scale(.5,1);g.fillStyle=t=='wide'?grad(g,-w,0,w,0,[0,m+'00'],[.25,m+'90'],[.42,hi+'b8'],[.58,hi+'b8'],[.75,m+'90'],[1,m+'00']):grad(g,-w,0,w,0,[0,m+'00'],[.36,m+'a0'],[.47,hi+'f2'],[.53,hi+'f2'],[.64,m+'a0'],[1,m+'00']);g.fillRect(-w,-150,2*w,300);g.restore()}}
+  g.fillStyle=tint(c,.88);n.spk.forEach(([x,y,z,o])=>{g.globalAlpha=q.dim?.12+.25*o*o:Math.max(.07*o,(1-glow(q,x,y))*(.45+.55*o));if(g.globalAlpha>.03){g.beginPath();g.arc(x,y,z,0,TAU);g.fill()}});g.globalAlpha=1}
+ if(n.kc)g.drawImage(n.kc,-HW-4,-H-66,PW,PH);
+ g.drawImage(n.ac,-HW-4,-H-66,PW,PH);
+ const R={gold:3.4,silver:3.4,sequin:4,fluff:9,bow:8}; n.deco.forEach(d=>{const k=d.s||1;if((S.bld=='pre'||clean)&&!FLAT.includes(d.t))soft(g,'rgba(50,20,20,.5)',1.8,g=>{g.beginPath();g.arc(d.x,d.y,(R[d.t]||6.2)*k,0,TAU)},1.6,2.4);g.save();g.translate(d.x,d.y);if(ROUND.includes(d.t))g.rotate(clean?-n.a:-n.a-view[3]);else if(d.t!='lace')g.rotate(Math.PI);deco(g,d.t,0,0,d.t=='lace'?1:k);g.restore()});
+ if(S.bld=='post'&&!clean)dome();
+ if(n.tpk&&!clean&&step()=='top'&&n.cure==0&&avg(n.tp)<.95)coat('tp','rgba(255,255,255,.1)');
+ if(n.dent){g.save();g.translate(n.dent.x,n.dent.y);g.rotate(n.dent.a);g.fillStyle='#efc6ba';g.beginPath();g.moveTo(-17,-3);g.quadraticCurveTo(0,-9,16,-2);g.quadraticCurveTo(4,6,-17,-3);g.fill();g.strokeStyle='#8a4a42aa';g.lineWidth=1;g.stroke();g.strokeStyle='#ffffffaa';g.beginPath();g.moveTo(-14,3);g.quadraticCurveTo(2,10,17,2);g.stroke();g.restore()}
+ const gl=n.top||n.tpk=='gloss'&&avg(n.tp)>.6,mt=n.tpk=='matte'&&avg(n.tp)>.6;
+ g.save();g.scale(L,1);g.fillStyle=grad(g,-HW,0,HW,0,[0,'rgba(70,20,20,.16)'],[.14,'rgba(255,255,255,.1)'],[.45,'rgba(255,255,255,0)'],[.74,'rgba(50,14,20,.08)'],[1,'rgba(40,10,18,.42)']);g.fillRect(-HW-1,-H-70,2*HW+2,H+90);
+ g.fillStyle=grad(g,0,-tip,0,-tip+22,[0,'rgba(40,10,18,.16)'],[1,'rgba(40,10,18,0)']);g.fillRect(-HW-1,-tip-14,2*HW+2,40);
+ if(mt)soft(g,'rgba(255,255,255,.2)',3.5,g=>{g.beginPath();g.ellipse(-22,-tip*.52,3,tip*.3,.04,0,TAU)});
+ else{const o=gl?.86:n.color?.42:avg(n.bld)>.6||avg(n.bas)>.6?.5:.24,T=-tip+13;
+  soft(g,`rgba(255,255,255,${o})`,gl?1.1:2.2,g=>{g.beginPath();g.moveTo(-23,-8);g.bezierCurveTo(-27.5,-30,-27,T+26,-15,T);g.bezierCurveTo(-11.5,T+4,-15.5,T+34,-15.5,-9);g.quadraticCurveTo(-19,-3,-23,-8)});
+  if(gl){soft(g,'rgba(255,255,255,.4)',1.3,g=>{g.beginPath();g.moveTo(25,-12);g.quadraticCurveTo(28,-40,21,T+12)},0,0,2.2);soft(g,'rgba(255,255,255,.42)',1.6,g=>{g.beginPath();g.ellipse(0,2,17,2.2,0,0,TAU)})}}
+ g.restore();g.restore();
+ g.strokeStyle='rgba(122,62,54,.42)';g.lineWidth=.9;g.lineJoin='round';outline(g,n);g.stroke();
+ if(!clean){
+  const P=Array.from({length:9},(_,k)=>{const t=k/4-1;return [t*HW*1.03,base(t)+2,n.cut[k]*15]});
+  if(n.cut.some(c=>c>.04)){const ring=g=>{g.beginPath();smooth(g,P.map(p=>[p[0],p[1]+3]),true);smooth(g,[...P].reverse().map(p=>[p[0]*.95,p[1]-p[2]]));g.closePath()};soft(g,'rgba(120,60,48,.35)',1.6,ring,0,-1.5);g.fillStyle=tint(skin,.05);ring(g);g.fill();g.strokeStyle='rgba(255,250,244,.75)';g.lineWidth=1.1;g.beginPath();smooth(g,P.map(p=>[p[0]*.95,p[1]-p[2]+.8]),true);g.stroke()}
+  const dots=(k,y,R,ok)=>g=>{g.beginPath();P.forEach((p,i)=>{if(n[k][i]&&ok(i)){g.moveTo(p[0]*1.04+R,p[1]+y);g.arc(p[0]*1.04,p[1]+y,R,0,TAU)}})};
+  if(n.soft.some(Boolean)){const f=dots('soft',-5,7,i=>n.cut[i]>.04);soft(g,'rgba(196,226,236,.75)',1.5,f);soft(g,'rgba(255,255,255,.8)',.6,dots('soft',-8,1.6,i=>n.cut[i]>.04))}
+  if(n.oil.some(Boolean)){soft(g,'rgba(226,160,70,.4)',3,dots('oil',4,8,()=>1));soft(g,'rgba(255,255,255,.9)',.7,dots('oil',3,1.5,()=>1))}
+  n.hang.forEach(h=>{if(h.off)return;const x=h.d*(HW+4);const f=g=>{g.beginPath();g.moveTo(x-h.d*2,h.y+8);g.quadraticCurveTo(x+h.d*3,h.y,x+h.d*9,h.y-10);g.quadraticCurveTo(x+h.d*7,h.y+3,x+h.d*3,h.y+10);g.closePath()};soft(g,'rgba(196,60,52,.6)',2.5,f,0,2);g.fillStyle=tint(skin,.35);f(g);g.fill();g.strokeStyle='rgba(176,64,56,.8)';g.lineWidth=.9;g.stroke()});
+ }
+ if(n.foil&&!clean){const f=g=>{g.beginPath();[[-45,12],[-47,-40],[-40,-100],[-18,-116],[14,-113],[40,-102],[48,-44],[44,14],[16,20],[-18,18]].forEach(q=>g.lineTo(...q));g.closePath()};soft(g,'rgba(80,40,34,.4)',6,f,5,6);g.fillStyle=grad(g,-46,-60,48,-30,[0,'#aeb4ba'],[.18,'#f6f8fa'],[.36,'#c3c9ce'],[.55,'#eef1f3'],[.75,'#a9afb6'],[1,'#dfe3e6']);f(g);g.fill();[[-22,-112,-14,-60,-26,16],[10,-111,4,-56,18,17],[30,-104,22,-50,40,-10],[-45,-46,0,-38,47,-50]].forEach(q=>{soft(g,'rgba(90,98,108,.6)',1.3,g=>{g.beginPath();g.moveTo(q[0],q[1]);g.quadraticCurveTo(...q.slice(2))},0,0,1.6);soft(g,'rgba(255,255,255,.9)',1,g=>{g.beginPath();g.moveTo(q[0]+3,q[1]);g.quadraticCurveTo(q[2]+3,q[3],q[4]+3,q[5])},0,0,1.6)})}
+ if(!clean&&step()=='build'&&!n.bead){g.setLineDash([4,3]);g.strokeStyle='#b8432f';g.lineWidth=1.8;g.beginPath();g.arc(0,-34,13,0,TAU);g.stroke();g.setLineDash([])}
+ if(!clean&&gelStep()){
+  if(n.fl&&n.cure==0){g.strokeStyle='#6f5bd6';g.lineWidth=4;g.beginPath();g.arc(0,-34,24,-Math.PI/2,-Math.PI/2+TAU*n.fl);g.stroke()}
+  if(n.cure||(step()=='top'?avg(n.tp):n.full)){g.save();g.translate(0,z0<1?25:34);g.scale(L*z0,L*z0);g.lineWidth=1.2;g.strokeStyle='#8f7bb8';g.fillStyle='#fff';g.beginPath();g.arc(0,0,10,0,TAU);g.fill();g.fillStyle='#8f7ff0';if(n.cure){g.beginPath();g.arc(0,0,10,n.cure==2?0:Math.PI/2,n.cure==2?TAU:Math.PI*1.5);g.fill()}g.beginPath();g.arc(0,0,10,0,TAU);g.stroke();if(n.cure==2){g.strokeStyle='#fff';g.lineWidth=2.6;g.beginPath();g.moveTo(-5,0);g.lineTo(-1,4);g.lineTo(5,-4);g.stroke()}g.restore()}}
+ if(step()=='shape'&&!clean){const T=target(S.shape,S.len);g.setLineDash([5,4]);g.strokeStyle='#b8432f';g.lineWidth=1.8;g.beginPath();T.forEach((v,i)=>g.lineTo((i/(N-1)*2-1)*HW,-(H+v)));g.stroke();g.setLineDash([])}
+ g.restore()}
+
+/* ---------- 手與桌面 ---------- */
+const cv=$('cv'),cx=cv.getContext('2d');let bg,K=1;
+/* 手指輪廓：[離甲根的距離, 半寬]，從指尖到指根；兩處略寬是關節 */
+const FORM=[[-70,9],[-67,20],[-58,30],[-45,36],[-25,38.5],[0,39],[30,39.5],[60,37.5],[95,38],[132,41.5],[165,39.5],[205,38],[250,39],[300,42],[345,47]];
+const THUMB=[[-70,10],[-67,23],[-58,33],[-45,38.5],[-25,41],[0,41.5],[32,43],[68,40],[108,40],[150,45],[200,56],[270,70]];
+function smooth(g,P,start){P.forEach((p,i)=>{if(!i)return start?g.moveTo(...p):g.lineTo(...p);const q=P[i-1];g.quadraticCurveTo(...q,(q[0]+p[0])/2,(q[1]+p[1])/2)});g.lineTo(...P[P.length-1])}
+const at=(p,x,y)=>{const c=Math.cos(p[2]),n=Math.sin(p[2]);return [p[0]+(x*c-y*n)*p[3],p[1]+(x*n+y*c)*p[3]]};
+/* 每位客人的手型：粗細 w、長短 l、指節 j、甲床寬 nx／長 ny、每指角度 a */
+let HAND={w:1,l:1,nx:1,ny:1,j:0,a:[0,0,0,0,0]},F4=FORM,FT=THUMB;
+const form=p=>p==POS[0]?FT:F4;
+function setHand(h){HAND=h;const f=(F,y0)=>F.map(([y,w],i)=>{const v=y>0?y*h.l:y,k=c=>Math.exp(-(((y-c)/24)**2));return [v,w*(i<3?1:h.w)+h.j*(k(y0)+.45*k(28))]});F4=f(FORM,132);FT=f(THUMB,32);BASEPOS.forEach((b,i)=>{const a=b[2]+h.a[i]*.6,d=(i?345:270)*b[3]*(1-h.l);POS[i].splice(0,4,b[0]-Math.sin(b[2])*d,b[1]+Math.cos(b[2])*d,a,b[3])})}
+function finger(g,p){const F=form(p);g.beginPath();smooth(g,[...[...F].reverse().map(([y,w])=>at(p,-w,y)),...F.map(([y,w])=>at(p,w,y))],true);g.closePath()}
+function back(g){g.beginPath();smooth(g,[[202,440],[197,464],[188,473],[176,466],[176,530],[190,610],[470,610],[482,565],[487,520],[485,480],[480,450],[440,430],[380,420],[306,413],[238,423],[202,440]],true);g.closePath()}
+function makeBg(skin){
+ const Q=Math.min(3,K*1.6),MG=90,W=(600+2*MG)*Q,V=(565+2*MG)*Q,mk=()=>{const c=document.createElement('canvas');c.width=W;c.height=V;const g=c.getContext('2d');g.scale(Q,Q);g.translate(MG,MG);g.lineCap=g.lineJoin='round';return [c,g]};
+ let g;[bg,g]=mk();const [hand,h]=mk(),D=S.flip?-1:1,LN=HAND.l,turn=c=>{if(S.flip){c.translate(600,565);c.rotate(Math.PI)}};turn(h);
+ const poly=(...q)=>g=>{g.beginPath();q.forEach(p=>g.lineTo(...p));g.closePath()},oval=(x,y,a,b,t=0)=>g=>{g.beginPath();g.ellipse(x,y,a,b,t,0,TAU)};
+ /* 桌面：奶茶底、窗光、軟墊 */
+ g.fillStyle=grad(g,0,0,600,565,[0,'#f6e6dd'],[.5,'#ead0c4'],[1,'#d6afa2']);g.fillRect(-MG,-MG,600+2*MG,565+2*MG);
+ soft(g,'rgba(255,250,244,.75)',16,poly([-40,40],[150,-40],[330,560],[120,560]));soft(g,'rgba(255,250,244,.6)',16,poly([200,-60],[340,-60],[600,480],[600,620],[430,560]));
+ g.save();turn(g);soft(g,'rgba(124,72,60,.3)',20,g=>{g.beginPath();g.roundRect(40,430,540,260,70)},4,2);g.fillStyle=grad(g,0,430,0,565,[0,'#fffaf6'],[1,'#f0ddd3']);g.beginPath();g.roundRect(40,430,540,260,70);g.fill();soft(g,'rgba(196,150,136,.5)',2,g=>{g.beginPath();g.roundRect(54,444,512,250,58)},0,0,1.4);g.restore();
+ /* 手 */
+ const all=f=>{POS.forEach(p=>{finger(h,p);f()});back(h);f()},SH=shade(skin,-58),DEEP=shade(skin,-92),RO='#df7466',lite=tint(skin,.75);
+ h.fillStyle=skin;all(()=>h.fill());h.globalCompositeOperation='source-atop';
+ h.fillStyle=grad(h,0,390,0,565,[0,SH+'00'],[1,SH+'70']);h.fillRect(-MG,385,600+2*MG,180+MG);
+ [[240,476],[308,460],[374,467],[436,492]].forEach(([x,y])=>{soft(h,RO+'4a',13,oval(x,y+2,22,14));soft(h,SH+'66',10,oval(x+17*D,y+19*D,15,11));soft(h,lite+'aa',8,oval(x-8*D,y-7*D,13,8))});
+ [[256,504,278,590],[310,494,313,590],[364,498,348,590]].forEach(([a,b,c,d])=>{soft(h,lite+'80',5,g=>{g.beginPath();g.moveTo(a,b);g.lineTo(c,d)},0,0,5);soft(h,SH+'55',6,g=>{g.beginPath();g.moveTo(a+11*D,b+6);g.lineTo(c+11*D,d)},0,0,5)});
+ soft(h,SH+'99',16,g=>{g.beginPath();if(D>0){g.moveTo(496,450);g.quadraticCurveTo(502,525,476,605)}else{g.moveTo(150,520);g.quadraticCurveTo(164,560,178,610)}},0,0,22);
+ soft(h,SH+'77',9,g=>{g.beginPath();g.moveTo(182,478);g.quadraticCurveTo(206,510,220,560)},0,0,9);
+ POS.forEach((p,i)=>{const F=form(p),z=p[3],t=i==0;h.save();finger(h,p);h.clip();
+  const edge=(d,a,b,inn)=>g=>{g.beginPath();smooth(g,F.filter(f=>f[0]>=a&&f[0]<=b).map(([y,w])=>at(p,d*(w-inn),y)),true)},O=(x,y,a,b)=>oval(...at(p,x,y),a*z,b*z,p[2]);
+  soft(h,SH+'cc',9*z,edge(D,-67,(t?120:245)*LN,1),0,0,15*z);soft(h,DEEP+'66',3.5*z,edge(D,-60,(t?120:285)*LN,0),0,0,3);
+  soft(h,SH+'66',5*z,edge(-D,-60,(t?110:240)*LN,0),0,0,5*z);soft(h,lite+'cc',5*z,edge(-D,-40,(t?100:225)*LN,10),0,0,8*z);
+  soft(h,RO+'70',13*z,O(0,-46,28,24));soft(h,RO+'44',11*z,O(0,14,26,10));
+  soft(h,lite+'99',6*z,O(-9*D,74*LN,6,20));
+  if(!t){soft(h,RO+'66',12*z,O(0,132*LN,24,17));soft(h,lite+'88',6*z,O(-9*D,(132-8*D)*LN,9,8));soft(h,lite+'88',7*z,O(-9*D,205*LN,6,32))}
+  const arc=(y,w,b,o)=>{y=y>60?y*LN:y;w*=HAND.w;const f=g=>{g.beginPath();g.moveTo(...at(p,-w,y));g.quadraticCurveTo(...at(p,0,y+b),...at(p,w*.9,y))};soft(h,'rgba(150,72,58,'+o+')',.9,f,0,0,1.3);soft(h,'rgba(255,240,230,'+o*.8+')',.9,f,0,1.8,1)};
+  arc(30,17,-4,.42);arc(36,22,3,.5);arc(42,13,4,.3);
+  if(HAND.j>2&&!t)soft(h,SH+'55',6*z,O(16*D,140*LN,9,15));if(!t){arc(115,13,-8,.32);arc(124,20,-7,.44);arc(133,24,2,.52);arc(142,19,8,.42);arc(150,11,8,.26)}
+  h.restore()});
+ g.save();g.shadowColor='rgba(112,58,48,.42)';g.shadowBlur=26*Q;g.shadowOffsetX=13*Q;g.shadowOffsetY=13*Q;g.setTransform(1,0,0,1,0,0);g.drawImage(hand,0,0);g.restore();
+ g.save();g.shadowColor='rgba(120,54,44,.5)';g.shadowBlur=4*Q;g.shadowOffsetX=1.5*Q;g.shadowOffsetY=1.5*Q;g.setTransform(1,0,0,1,0,0);g.drawImage(hand,0,0);g.restore();
+}
+/* 鏡頭：[中心 x, 中心 y, 倍率, 旋轉]。看單指時把那一指轉成垂直向下 */
+const PI=Math.PI,CAM={all:[300,282.5,1],four:[356,190,1.5]},view=[300,282.5,1,PI],ONE=['shape','base','build','paint','top'];
+function aim(){const base=S.flip?PI:0;if(!STEPS[S.phase]||lamp||S.cam=='all')return [...CAM.all,base];if(S.cam=='four')return [...CAM.four,base];const n=S.nails[S.cur],c=Math.cos(n.a),q=Math.sin(n.a),len=H+Math.max(...n.y),y=-(len/2-10)*n.sy,z=Math.min(5.2,395/((len+12)*n.sy));return [n.x-y*q,n.cy+y*c,z,PI-n.a]}
+function move(){const t=aim();let far=0;view.forEach((v,i)=>{const d=t[i]-v;if(calm||Math.abs(d)<[.3,.3,.004,.002][i])view[i]=t[i];else{view[i]+=d*.2;far=1}});cv.dataset.view=view;return far}
+/* 畫面座標 → 手的座標 */
+const toHand=(u,v)=>{const [mx,my,z,th]=view,c=Math.cos(th),q=Math.sin(th),a=(u-300)/z,b=(v-282.5)/z;return [mx+a*c+b*q,my-a*q+b*c]};
+const setCur=i=>{S.cur=i;S.grp=i?'four':'thumb'},reach=n=>S.cam!='one'||n.i==S.cur;
+function size(){const r=cv.clientWidth;K=Math.max(1,Math.min(3,r*(devicePixelRatio||1)/600));cv.width=600*K;cv.height=565*K;if(S.g)makeBg(S.g.look.skin);dirty()}
+
+let S={k:0,phase:'meet',nails:[],shape:'squoval',len:1,col:'nude',fin:'solid',tool:'brush',dec:'flower',cash:0,log:[],undo:[],bld:'pre',grp:'four',cam:'four',cur:1,top:'gloss',mix:null,flip:true,bw:'21',pen:'line',bl:'dot',tw:'1.1',hr:'7',mag:'bar',sty:'tweed',ds:'1.0',lp:true},ptr=null,dust=[],lamp=0,queued=false;
+const step=()=>S.phase,gelStep=()=>S.phase=='paint'||S.phase=='top',mine=n=>(n.i==0)==(S.grp=='thumb'),flashing=()=>gelStep()&&S.tool=='flash';let tick=0,waiting=0;
+function dirty(){if(!queued){queued=true;requestAnimationFrame(draw)}}
+function draw(now){queued=false;if(!bg)return;
+ if(ptr&&ptr.down&&flashing()){const dt=Math.min(250,now-(tick||now));tick=now;S.nails.forEach(n=>{const [a,b]=local(n,ptr.x,ptr.y);if(mine(n)&&reach(n)&&n.cure==0&&(step()=='top'?avg(n.tp)>.3:n.full>.3)&&Math.abs(a)<HW+8&&b<16&&b>-H-55){n.fl+=dt/700;if(n.fl>=1){n.fl=0;n.cure=1;status()}}});dirty()}else tick=0;
+const far=move(),[mx,my,z,th]=view,D=S.flip?-1:1,put=(a,x,y)=>{const c=Math.cos(a)*z,q=Math.sin(a)*z;cx.setTransform(K*c,K*q,-K*q,K*c,K*(300-c*x+q*y),K*(282.5-q*x-c*y))};
+ put(th-(S.flip?PI:0),S.flip?600-mx:mx,S.flip?565-my:my);cx.drawImage(bg,-90,-90,780,745);put(th,mx,my);
+ if(grow())dirty();S.nails.forEach(n=>drawNail(cx,n,S.g.look.skin));
+ dust=dust.filter(d=>(d.l-=.03)>0);dust.forEach(d=>{d.x+=d.vx;d.y+=d.vy*D;d.vy+=.05;cx.fillStyle=`rgba(255,250,242,${d.l})`;cx.strokeStyle=`rgba(120,110,105,${d.l*.5})`;cx.lineWidth=.6;cx.beginPath();cx.arc(d.x,d.y,1.8,0,TAU);cx.fill();cx.stroke()});
+ if(far)dirty();cx.setTransform(K,0,0,K,0,0);
+ if(lamp&&waiting){cx.fillStyle='rgba(251,243,238,.55)';cx.fillRect(0,0,600,565);cx.fillStyle='#fffaf7';cx.strokeStyle='#d9b9ac';cx.lineWidth=1;cx.beginPath();cx.roundRect(190,220,220,70,14);cx.fill();cx.stroke();cx.fillStyle=INK;cx.font='26px "Noto Sans TC",sans-serif';cx.textAlign='center';cx.fillText(lamp,300,264)}
+ else if(lamp){cx.fillStyle=grad(cx,0,0,0,565,[0,'rgba(118,88,220,.62)'],[1,'rgba(70,44,150,.3)']);cx.fillRect(0,0,600,565);cx.fillStyle=grad(cx,0,0,0,82,[0,'#ffffff'],[1,'#e9dcdc']);cx.strokeStyle='#cbb6ba';cx.lineWidth=1;cx.beginPath();cx.moveTo(30,0);cx.lineTo(570,0);cx.quadraticCurveTo(575,78,520,82);cx.lineTo(80,82);cx.quadraticCurveTo(25,78,30,0);cx.fill();cx.stroke();soft(cx,'rgba(190,170,255,.95)',9,g=>{g.beginPath();g.rect(100,64,400,14)});cx.fillStyle='#efe8ff';for(let i=0;i<9;i++){cx.beginPath();cx.arc(110+i*47,70,6,0,TAU);cx.fill()}cx.fillStyle=INK;cx.font='26px "Noto Sans TC",sans-serif';cx.textAlign='center';cx.fillText(lamp,300,42)}
+ if(S.cam=='one'&&STEPS[step()]&&!lamp&&!S.mix){cx.setTransform(K,0,0,K,0,0);goal()}
+ if(ptr&&ptr.show&&!lamp){cx.setTransform(K,0,0,K,0,0);if(S.lp&&(ptr.down||S.cam=='one'))loupe(ptr.u,ptr.v,z);tool(ptr.u,ptr.v,1.12*z**.25)}
+ if(dust.length)dirty()}
+/* 放大鏡：手指擋住的地方放大顯示在另一側的上方角落 */
+const wide=()=>{const p=step();return p=='paint'?(S.tool=='brush'?+S.bw:S.tool=='pen'?{line:1.4,round:3,lace:+S.hr*GAP,bloom:S.bl=='dot'?16:2*S.tw,sponge:26}[S.pen]:S.tool=='clean'?15:4):['soft','oil','push'].includes(p)?20:p=='shape'?24:S.tool=='clean'?15:21};
+function loupe(u,v,z){const one=S.cam=='one',R=one?74:94,M=one?1.5:1.8,X=!one&&u>300?R+14:588-R,Y=R+14,s=R/M;cx.save();soft(cx,'rgba(90,40,30,.5)',9,g=>{g.beginPath();g.arc(X,Y,R,0,TAU)},0,4);cx.beginPath();cx.arc(X,Y,R,0,TAU);cx.fillStyle='#f3ded4';cx.fill();cx.clip();cx.drawImage(cv,(u-s)*K,(v-s)*K,2*s*K,2*s*K,X-R,Y-R,2*R,2*R);
+ const w=wide()/2*.77*z*M;cx.lineWidth=2;cx.strokeStyle='#fffffff0';cx.beginPath();cx.arc(X,Y,Math.max(2,w),0,TAU);cx.stroke();cx.lineWidth=1;cx.strokeStyle='#8c3346';cx.beginPath();cx.arc(X,Y,Math.max(2,w)+1.5,0,TAU);cx.stroke();cx.restore();cx.lineWidth=5;cx.strokeStyle='#fffaf7';cx.beginPath();cx.arc(X,Y,R,0,TAU);cx.stroke()}
+function tool(x,y,q){const p=step(),pull=p=='paint'&&S.tool=='pen'&&S.pen=='bloom'&&S.bl=='pull',c=pull?'#e8d6bd':S.tool=='clean'?'#bfe3e0':{soft:'#8fc0cc',push:'#c6ccd2',trim:'#c6ccd2',shape:'#d8a39a',buff:'#e9d7a0',oil:'#e5b148',grind:'#9aa4ad',wrap:'#dfe4e8',scrape:'#c6ccd2',prim:'#cfe4ee',base:'#f6e6d6',build:'#f3d2c8',top:'#fff'}[p]||(p=='paint'?(S.tool=='magnet'?'#5b6570':S.tool=='wipe'?'#fff':COLORS[S.col][1]):0);if(!c)return;
+ cx.save();cx.translate(x,y);cx.scale(q,q);
+ const metal=(w,...m)=>grad(cx,-w,0,w,0,...(m.length?m:[[0,'#a8705f'],[.3,'#f7dccf'],[.55,'#d9a593'],[1,'#8f5a4b']])),body=(f,fill)=>{soft(cx,'rgba(80,36,28,.4)',4,f,7,8);cx.fillStyle=fill;f(cx);cx.fill()},box=(...a)=>g=>{g.beginPath();g.roundRect(...a)};
+ if(flashing()){soft(cx,ptr.down?'rgba(130,96,255,.75)':'rgba(130,96,255,.3)',12,g=>{g.beginPath();g.arc(0,0,26,0,TAU)});cx.rotate(S.flip?2.5:.65);body(box(-9,-108,18,78,7),metal(9,[0,'#cdbfc0'],[.35,'#ffffff'],[1,'#b6a5a8']));body(box(-11,-38,22,13,4),'#9c86f2');cx.restore();return}
+ if(p=='paint'&&S.tool=='deco'){if(S.dec=='lace')cx.rotate(Math.PI);deco(cx,S.dec,0,0,1.1*(S.dec=='lace'?1:+S.ds));cx.restore();return}
+ cx.rotate(S.flip?2.5:.65);if(p=='shape'||p=='buff'){body(box(-9,-96,18,104,8),metal(9,[0,shade(c,-30)],[.4,tint(c,.4)],[1,shade(c,-40)]));cx.restore();return}
+ body(box(-4,-104,8,82,3),metal(4));
+ if(pull){const h=.5+S.tw*.4;body(box(-2.4,-34,4.8,15,2),metal(2.4));body(g=>{g.beginPath();g.moveTo(-h,-20);g.lineTo(0,0);g.lineTo(h,-20);g.closePath()},c)}
+ else if(p=='paint'&&S.tool=='pen'&&S.pen=='lace'){body(box(-6,-30,12,12,2),metal(6));const N=+S.hr;cx.lineCap='round';for(let k=0;k<N;k++){const o=(k-(N-1)/2)/N*2,long=k%2==0;cx.strokeStyle=long?shade(c,-18):tint(c,.25);cx.lineWidth=long?1.3:.8;cx.beginPath();cx.moveTo(o*5,-19);cx.lineTo(o*N*.75,long?0:-6);cx.stroke()}}
+ else if(p=='paint'&&S.tool=='magnet')body(['bead','moon'].includes(S.mag)?box(-7,-34,14,30,7):S.mag=='wide'?box(-20,-28,40,19,3):box(-14,-26,28,17,3),metal(14,[0,'#3b3f46'],[.35,'#aab0b8'],[1,'#2c2f35']));
+ else body(g=>{g.beginPath();g.moveTo(-6,-24);g.quadraticCurveTo(-8,-7,0,0);g.quadraticCurveTo(8,-7,6,-24);g.closePath()},metal(7,[0,shade(c,-25)],[.4,tint(c,.35)],[1,shade(c,-45)]));cx.restore()}
+
+/* ---------- 操作 ---------- */
+const local=(n,x,y)=>{const dx=x-n.x,dy=y-n.cy,c=Math.cos(-n.a),s=Math.sin(-n.a);return [(dx*c-dy*s)/n.sx,(dx*s+dy*c)/n.sy]};
+const pos=e=>{const r=cv.getBoundingClientRect();const u=(e.clientX-r.left)/r.width*600,v=(e.clientY-r.top)/r.height*565;return [...toHand(u,v),u,v]};
+let last=0,hurtAt=0;
+function snap(ns=S.cam=='one'?[S.nails[S.cur]]:group()){S.nails.forEach(flush);S.undo.push(ns.map(n=>({i:n.i,d:[[n.g,n.c],[n.ga,n.ac],[n.go,n.oc]].map(([g,c])=>g.getImageData(0,0,c.width,c.height)),kc:n.kc&&n.gk.getImageData(0,0,n.kc.width,n.kc.height),wet:n.wet,ov:[...n.ov],ovc:n.ovc,tk:{...n.tk},tkc:n.tkc,cov:[...n.cov],band:n.band&&{...n.band},french:n.french,deco:[...n.deco],art:n.art,cure:n.cure,dent:n.dent})));if(S.undo.length>12)S.undo.shift()}
+function undo(){const u=S.undo.pop();if(!u)return;u.forEach(o=>{const n=S.nails[o.i];n.grow=[];[n.g,n.ga,n.go].forEach((g,k)=>g.putImageData(o.d[k],0,0));if(o.kc){if(!n.kc)[n.kc,n.gk]=layer(PW,PH,HW+4,H+66);n.gk.putImageData(o.kc,0,0)}else n.kc=null;Object.assign(n,{wet:o.wet,ov:o.ov,ovc:o.ovc,tk:o.tk,tkc:o.tkc});n.cov=o.cov;n.french=o.french;n.deco=o.deco;n.art=o.art;n.cure=o.cure;n.dent=o.dent;tally(n);n.band=o.band});ui();dirty()}
+function wipe(n){n.grow=[];clear(n.c,n.g);clear(n.ac,n.ga);clear(n.oc,n.go);n.kc=null;n.ov.fill(0);n.ovc=0;n.tk={};n.tkc=null;n.cov.fill(null);n.deco=[];n.french=n.band=null;n.art=false;n.cure=0;n.dent=null;tally(n)}
+function act(x0,y0,x,y,first){const p=step(),d=Math.hypot(x-x0,y-y0);
+ S.nails.forEach(n=>{const [a,b]=local(n,x,y),[a0,b0]=local(n,x0,y0);if(Math.abs(a)>HW+40||b>50||b<-H-90||gelStep()&&!mine(n)||!reach(n)||flashing())return;
+  if(S.tool=='clean'&&['base','build','paint','top'].includes(p))return wash(n,a0,b0,a,b,d);
+  if(p=='soft'||p=='oil'||p=='push')for(let k=0;k<9;k++){const t=k/4-1;if(Math.hypot(a-t*HW,b-base(t)+3)<17){if(p=='push')n.cut[k]=Math.max(0,n.cut[k]-d*.02);else n[p][k]=1}}
+  if(p=='trim'&&first)n.hang.forEach(h=>{if(!h.off&&Math.hypot(a-h.d*(HW+8),b-h.y)<20){h.off=true;puff(x,y,4)}});
+  if(p=='shape'){const T=target(S.shape,S.len);let cut=0;for(let i=0;i<N;i++){const X=(i/(N-1)*2-1)*HW;if(Math.abs(X-a)>14||Math.abs(-(H+n.y[i])-b)>22)continue;const ex=n.y[i]-T[i],v=d*(ex>.4?.035+.012*ex:.006);n.y[i]=Math.max(-10,n.y[i]-(ex>.4?Math.min(v,ex):v));cut+=v}if(cut>1&&Math.random()<.4)puff(x,y,1)}
+  if(p=='wrap'&&first&&Math.abs(a)<HW+12&&b<30)n.foil=1;
+  if(p=='grind'){n.deco=n.deco.filter(o=>Math.hypot(a-o.x,b-o.y)>13||d<1||Math.random()>.35);if(inside(n,a,b)&&n.gr.every((v,k)=>v>=1||Math.hypot(a-gp(k)[0],b-gp(k)[1])>17)){n.heat+=d;if(n.heat>420){n.heat=0;S.hurt++;face('ouch');say('燙燙燙！停一下！');setTimeout(()=>{if(step()=='grind')face('ok')},1300)}}if(Math.random()<d*.05)puff(x,y,1)}
+  if(p=='scrape'){n.g.save();n.g.globalCompositeOperation='destination-out';n.g.lineWidth=21;n.g.beginPath();n.g.moveTo(a0,b0);n.g.lineTo(a+.01,b);n.g.stroke();n.g.restore()}
+  if(p=='build'&&first&&Math.hypot(a,b+34)<20)n.bead=true;
+  if(GRID[p]&&(p!='build'||n.bead)){const q=n[GRID[p]];let hit=false;for(let k=0;k<24;k++){const [X,Y]=gp(k);if(Math.hypot(a-X,b-Y)<(p=='buff'||p=='grind'?17:15)){q[k]=p=='buff'||p=='grind'?Math.min(1,q[k]+d*.03):1;hit=true}}
+   if(hit&&['base','build','top'].includes(p))spill(n,a0,b0,a,b,21,p=='build'?'rgba(255,226,216,.2)':'rgba(255,240,232,.16)');
+   if(p=='top'&&hit){n.tpk=S.top;n.cure=0;n.fl=0;if(n.dent&&Math.hypot(a-n.dent.x,b-n.dent.y)<14)n.dent=null}}
+  if(p=='paint'){const on=inside(n,a,b);
+   const w=+S.bw,ga=n.ga,col=COLORS[S.col][1],zone=Math.abs(a)<HW+6&&b<14;
+   if(S.tool=='brush'&&Math.abs(a)<HW+10&&b<18){dab(n,a0,b0,a,b,w,S.col,S.fin);for(const q of [ga,n.kc&&n.gk])if(q){q.save();q.globalCompositeOperation='destination-out';q.lineWidth=w;q.beginPath();q.moveTo(a0,b0);q.lineTo(a+.01,b);q.stroke();q.restore()}spill(n,a0,b0,a,b,w,col);cover(n,a,b,w*.62,S.col,S.fin);n.cure=0;if(n.dent&&Math.hypot(a-n.dent.x,b-n.dent.y)<12)n.dent=null}
+   if(S.tool=='pen'&&zone){const k=S.pen;
+    if(k=='line'||k=='round'){ga.strokeStyle=col;ga.lineWidth=k=='line'?1.3:3;ga.beginPath();ga.moveTo(a0,b0);ga.lineTo(a+.01,b);ga.stroke();if(on)mark(n,k,d,S.col)}
+    if(k=='bloom'&&S.bl=='dot'&&(first||(ptr.acc+=d)>10)){ptr.acc=0;drip(n,a,b,col);n.wet=(n.wet||0)+1;n.tk.dots=(n.tk.dots||0)+1;mark(n,'drop',1,S.col)}
+    if(k=='bloom'&&S.bl=='pull'&&d&&n.wet){flush(n);const q=Math.hypot(a-a0,b-b0),w=+S.tw,m=Math.max(1,Math.ceil(q/(w*.4)));for(let i=1;i<=m;i++){const X0=a0+(a-a0)*(i-1)/m,Y0=b0+(b-b0)*(i-1)/m,X=a0+(a-a0)*i/m,Y=b0+(b-b0)*i/m;melt(n,X0,Y0,X,Y,i,w)}n.cure=0;n.tk.pull=(n.tk.pull||0)+q}
+    if(k=='bloom')n.tk.bloom=n.tk.bloom==999?999:(n.tk.dots||0)>=3?3:0;
+    if(k=='sponge'&&(first||(ptr.acc+=d)>4)){ptr.acc=0;sponge(ga,a,b,col);mark(n,'omb',1,S.col)}
+    if(k=='lace'){const N=+S.hr,dx=a-a0,dy=b-b0,q=Math.hypot(dx,dy);if(q>.3){let t=Math.atan2(dy,dx);if(!ptr.br||ptr.br.i!==n.i)ptr.br={i:n.i,t,pts:null,run:0};const B=ptr.br;B.t+=Math.atan2(Math.sin(t-B.t),Math.cos(t-B.t))*.45;B.run+=q;
+      const at=(x,y)=>Array.from({length:N},(_,k)=>{const o=(k-(N-1)/2)*GAP;return [x-Math.sin(B.t)*o,y+Math.cos(B.t)*o]}),pts=at(a,b),from=B.pts||at(a0,b0);for(let k=0;k<N;k++)if(k%2==0||B.run>4)hairs(ga,col,k,from[k],pts[k]);B.pts=pts;
+      if(on){const w=Math.abs(dx)>Math.abs(dy)?'h':'v';n.tk[w]=(n.tk[w]||0)+q;n.tk.tweed=Math.max(n.tk.tweed==999?999:0,Math.min(n.tk.h||0,n.tk.v||0));mark(n,'lace',q,S.col)}}}}
+   if(!on)return;if(first)ptr.own=n.i;
+   if(S.tool=='magnet'&&n.fin=='cat'&&n.cure==0&&ptr.own===n.i){const [sx,sy]=local(n,ptr.sx,ptr.sy),dot=['bead','moon'].includes(S.mag);let q=null;if(dot)q={x:a,y:b,a:0,t:S.mag};else if(Math.hypot(a-sx,b-sy)>9){let g=Math.atan2(b-sy,a-sx)+Math.PI/2;while(g>Math.PI/2)g-=Math.PI;while(g<-Math.PI/2)g+=Math.PI;q={x:(a+sx)/2,y:(b+sy)/2,a:g,t:S.mag}}
+    if(q){n.band=q;const o=S.nails.filter(m=>m!==n&&m.cure==0&&m.band&&!m.band.dim);if(o.length){o.forEach(m=>m.band={...m.band,dim:1,a:m.band.a+rnd(-.5,.5)});S.note=`${o.map(m=>FINGERS[m.i]).join('、')}還沒照小燈，貓光被磁鐵拉散了，要重吸。`}}}
+   if(first){if(['french','deco'].includes(S.tool))n.cure=0;if(S.tool=='french')french(n,S.col);if(S.tool=='deco')n.deco.push({t:S.dec,x:S.dec=='lace'?0:a,y:b,s:+S.ds});if(S.tool=='style'&&mine(n))style(n,S.sty,S.col);if(S.tool=='wipe')wipe(n)}}
+ })}
+function puff(x,y,k){if(!calm)for(let i=0;i<k;i++)dust.push({x:x+rnd(-6,6),y:y+rnd(-4,4),vx:rnd(-.8,.8),vy:rnd(-.8,.3),l:1})}
+cv.addEventListener('pointerdown',e=>{if(lamp||S.mix||!STEPS[step()])return;cv.setPointerCapture(e.pointerId);const [x,y,u,v]=pos(e);if(step()=='paint'&&!flashing())snap();ptr={x,y,u,v,sx:x,sy:y,acc:0,down:true,show:true};S.note='';last=e.timeStamp;act(x,y,x,y,true);live()});
+cv.addEventListener('pointermove',e=>{const [x,y,u,v]=pos(e);if(!ptr||!ptr.down){ptr={x,y,u,v,show:true};return dirty()}
+ const d=Math.hypot(x-ptr.x,y-ptr.y),dt=Math.max(1,e.timeStamp-last);last=e.timeStamp;const n=Math.max(1,Math.ceil(d*view[2]/8));let px=ptr.x,py=ptr.y;for(let i=1;i<=n;i++){const qx=ptr.x+(x-ptr.x)*i/n,qy=ptr.y+(y-ptr.y)*i/n;act(px,py,qx,qy);px=qx;py=qy}
+ if(step()=='push'){ptr.v=(ptr.v||0)*.75+d/dt*.25;if(ptr.v>1.2&&e.timeStamp-hurtAt>1500&&S.nails.some(n=>{const [a,b]=local(n,x,y);return Math.abs(a)<HW+6&&b>-35&&b<25})){hurtAt=e.timeStamp;S.hurt++;face('ouch');say('啊！會痛會痛，慢一點…');setTimeout(()=>{if(step()=='push')face('ok')},1300)}}
+ Object.assign(ptr,{x,y,u,v});live()});
+const up=()=>{if(ptr&&ptr.down){ptr.down=false;ptr.fl=S.tool=='flash';const m=ptr.own;if(step()=='paint'&&S.tool=='pen'&&S.pen=='bloom'){const n=S.nails[m];if(n){if(S.bl=='pull'&&n.wet)for(let y=-H-24;y<10;y+=17)for(const x of [-20,0,20])haze(n,x+rnd(-4,4),y+rnd(-4,4),19,.2);const t=n.tk;S.note=`${FINGERS[n.i]}：${!n.wet?'沒有濕的色膠可以推，先點色。':(t.dots||0)<3?'暈開了，再多點幾滴，深淺交錯更好看。':(t.pull||0)<40?'很有水彩感。想要流動的線條，換「細筆滑拉」拉一拉。':'拉得很漂亮，可以再點、再拉。'}`}}
+ if(ptr.br&&step()=='paint'){const n=S.nails[ptr.br.i],h=n.tk.h||0,v=n.tk.v||0;S.note=`${FINGERS[n.i]}：${n.tk.tweed>=110?'直橫都疊夠了，看起來就是毛呢。':h>=110?'橫的夠了，再畫直的疊上去就是毛呢。':v>=110?'直的夠了，再畫橫的疊上去就是毛呢。':'平行細線畫好了，要做毛呢就繼續疊直的和橫的。'}`}if(step()=='paint'){if(S.tool=='magnet'&&S.nails[m]?.band&&!S.nails[m].band.dim&&S.nails[m].cure==0){S.tool='flash';S.auto=true}else if(S.tool=='flash'&&S.auto){const c=group().filter(n=>n.fin=='cat'&&n.cure==0);if(!c.some(n=>n.band&&!n.band.dim)){S.auto=false;if(c.length)S.tool='magnet'}}}const cur=S.nails[S.cur];
+ if(S.cam=='one'&&gelStep()&&ptr.fl&&cur.cure>0){const w=group().filter(n=>n.cure==0),nx=(S.tool=='magnet'?w.find(n=>n.fin=='cat'&&(!n.band||n.band.dim)):null)||w.find(n=>n.i>S.cur)||w[0];if(nx){setCur(nx.i);if(S.tool!='magnet')S.tool=S.back||'brush'}}
+ if(S.cam!='all'&&!gelStep()&&STEPS[step()]){const ok=n=>done1(n)>(step()=='shape'?.97:.94),left=S.nails.filter(n=>!ok(n));if(left.length&&(S.cam=='one'?ok(cur):left.every(n=>n.i==0))){setCur((left.find(n=>n.i>S.cur)||left[0]).i);S.cam='one'}}ui()}};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);cv.addEventListener('pointerleave',()=>{if(ptr&&!ptr.down){ptr=null;dirty()}});
+const avg=a=>a.reduce((x,y)=>x+y,0)/(a.length||1);
+const group=()=>S.nails.filter(mine),cured=()=>S.nails.every(n=>n.cure==2);
+function prog(){const p=step();if(gelStep()&&cured())return 1;return avg((gelStep()?group():S.nails).map(done1))}
+function done1(n){const p=step();return (p=='soft'||p=='oil'?avg(n[p]):p=='push'?1-avg(n.cut):p=='trim'?avg(n.hang.map(h=>+h.off)):p=='wrap'?n.foil:p=='paint'?Math.min(1,(n.full||0)/.9):GRID[p]?avg(n[GRID[p]]):(()=>{const T=target(S.shape,S.len),e=T.map((t,i)=>Math.max(0,n.y[i]-t)),o=T.map((t,i)=>Math.max(1,n.y0[i]-t));return 1-avg(e)/avg(o)})())}
+function live(){dirty();const v=prog();$('bar').firstChild.style.width=v*100+'%';const b=$('next');if(b)b.disabled=v<.7||(gelStep()?!cured()&&group().some(n=>done1(n)<.6):S.nails.some(n=>done1(n)<.4))}
+function fill(p,ns=S.nails){ns.forEach(n=>{if(p=='soft'||p=='oil')n[p].fill(1);if(p=='push')n.cut.fill(0);if(p=='trim')n.hang.forEach(h=>h.off=true);if(p=='build')n.bead=true;if(p=='wrap')n.foil=1;if(p=='grind')n.deco=[];if(p=='scrape')wipe(n);if(GRID[p])n[GRID[p]].fill(1);if(p=='top'){n.tpk=S.top;n.cure=0;n.dent=null}if(p=='shape')n.y=target(S.shape,S.len).map((t,i)=>Math.min(n.y[i],t+rnd(-.1,.3)));if(p=='paint')flood(n,S.col,S.fin)})}
+function helper(){fill(step(),gelStep()?group():S.nails);ui()}
+function status(msg){const g=group(),wet=g.filter(n=>n.cure==0).map(n=>FINGERS[n.i]);if(!msg)msg=cured()&&step()=='paint'?'五指都固化了。要做彩繪就點一指放大來畫，不用就按「上色完成」。':g.every(n=>n.cure==2)?`${GRP[S.grp]}已經完全固化。`:wet.length?`還沒照小燈：${wet.join('、')}。`:`${GRP[S.grp]}表面都固化了，可以照大燈。`;const e=$('wet'),d=messy(gelStep()?g:S.nails);if(!gelStep())msg='';if(d.length)msg+=`${d.join('、')}塗到皮膚了，用清潔筆擦掉${S.nails.some(n=>n.ovc&&avg(n.ov)>.05)?'（已經照硬的要多擦幾下）':''}。`;if(e)e.textContent=msg}
+function shine(list,done,w){waiting=w;const run=()=>{if(!list.length){lamp=0;waiting=0;return done()}lamp=list.shift();dirty();setTimeout(run,calm?350:850)};run()}
+function big(){S.nails.forEach(flush);const g=group(),risk=g.filter(n=>n.cure==0);S.undo=[];say(risk.length?'（手伸進燈裡…）':'（表面都乾了，放心伸進去）');
+ shine([`${GRP[S.grp]}・大燈`,'固化中…'],()=>{const hit=risk.filter(()=>Math.random()<.1);
+  g.forEach(n=>{if(n.cure==0&&n.band&&step()=='paint')n.band=null;n.cure=2;n.ovc=1;if(step()=='paint'){if(!n.kc){[n.kc,n.gk]=layer(PW,PH,HW+4,H+66)}n.gk.drawImage(n.ac,-HW-4,-H-66,PW,PH);clear(n.ac,n.ga);n.wet=0}});hit.forEach(n=>{n.cure=0;n.dent={x:rnd(-6,6),y:rnd(-44,-24),a:rnd(-.6,.6)}});
+  if(hit.length){S.bumps+=hit.length;setCur(hit[0].i);face('ouch');say('啊，我好像撞到燈了…');setTimeout(()=>STEPS[step()]&&face('ok'),1500);ui();status(`${hit.map(n=>FINGERS[n.i]).join('、')}撞壞了！用${step()=='top'?'上層膠':'原本的顏色'}補過缺口，照完小燈再進大燈。`)}
+  else{const faded=risk.some(n=>n.fin=='cat')&&step()=='paint';if(S.grp=='four'&&S.nails[0].cure!=2)setCur(0);else if(S.grp=='thumb'&&!cured())setCur(S.nails.find(n=>n.i&&n.cure!=2).i);S.tool='brush';if(cured()){S.cam='all';if(step()=='paint')S.tool='pen'}say(faded?'咦，貓眼的光好像散掉了？':'好了，沒有撞到。');ui()}})}
+
+/* ---------- 客人 ---------- */
+function portrait(l,m){const h=l.hair,hd=shade(h,-26),hl=tint(h,.38),sk=l.skin,sd=shade(sk,-38),br=shade(h,-6),st=`fill="none" stroke-linecap="round" stroke-linejoin="round"`;
+ const eye=(x,d)=>({happy:`<path d="M${x-9} 90q9-9 18 0" stroke="#4a2e2a" stroke-width="2.6" ${st}/><path d="M${x+d*8} 88l${d*4}-3" stroke="#4a2e2a" stroke-width="1.6" ${st}/>`,
+  ouch:`<path d="M${x-d*8} 84l${d*13} 5M${x-d*8} 93l${d*13}-4" stroke="#4a2e2a" stroke-width="2.4" ${st}/>`}[m]||(()=>{const s=m=='sour';return `<path d="M${x-9} 89q9-${s?4:11} 18 0q-9 ${s?6:7} -18 0z" fill="#fffaf6"/><circle cx="${x+(s?4:0)}" cy="${s?89.5:88}" r="${s?3.6:5}" fill="#5a372e"/><circle cx="${x+(s?4:0)}" cy="${s?89.5:88}" r="${s?1.8:2.6}" fill="#231512"/><circle cx="${x+(s?5:1.8)}" cy="${s?88.4:86}" r="1.4" fill="#fff"/><path d="M${x-10} 89q10-${s?5:12} 20 0" stroke="#3b2421" stroke-width="2.6" ${st}/><path d="M${x+d*9} ${s?88:87}l${d*4}-${s?1:3}" stroke="#3b2421" stroke-width="1.7" ${st}/><path d="M${x-8} ${s?82:78}q8-${s?3:5} 16 0" stroke="${sd}" stroke-width="1.2" opacity=".7" ${st}/>`})());
+ const brow={sour:'M61 72q9 1 19 6M119 72q-9 1-19 6',ouch:'M61 78q9-7 18-3M119 78q-9-7-18-3',happy:'M61 74q9-7 19-3M119 74q-9-7-19-3',ok:'M61 75q9-5 19-2M119 75q-9-5-19-2'}[m];
+ const mouth={happy:`<path d="M77 108q13 3 26 0q-3 13-13 13t-13-13z" fill="#a8364a"/><path d="M80 109q10 3 20 0l-1 3q-9 2-18 0z" fill="#fff"/>`,ouch:`<ellipse cx="90" cy="114" rx="6" ry="5" fill="#a8364a"/>`,sour:`<path d="M79 115q10-7 22-2q-10 0-22 2z" fill="#b85560" stroke="#b85560" stroke-width="2.4" stroke-linejoin="round"/>`,ok:`<path d="M80 110q5-4 10-1q5-3 10 1q-10 9-20 0z" fill="#cf6a70"/><path d="M80 110q10 3 20 0" stroke="#9c3d47" stroke-width="1" ${st}/>`}[m];
+ const backs={bob:'M44 126C32 40 58 20 91 20s58 20 45 106q-6 10-20 6H64q-14 4-20-6z',long:'M36 182C44 130 22 18 91 18s46 112 53 164q-20 8-53 8t-55-8z',bun:'M48 100C40 40 64 24 90 24s50 16 42 76z'}[l.style];
+ const fringe={bob:'M50 84C46 46 66 32 91 32s44 14 39 52q-5-14-12-24-24 6-54 0-9 10-14 24z',long:'M50 94C42 44 66 32 92 32s46 14 39 62q-3-32-27-52-10 26-38 30-10 6-16 22z',bun:'M51 84C48 48 66 34 90 34s43 14 39 50q-9-26-39-34-30 8-39 34z'}[l.style];
+ return `<svg viewBox="0 0 180 190" role="img" aria-label="${{happy:'客人很開心',ouch:'客人喊痛',sour:'客人臭臉',ok:'客人表情平靜'}[m]}"><defs><clipPath id="pf"><rect width="180" height="190" rx="22"/></clipPath><linearGradient id="pb" x2="1" y2="1"><stop stop-color="${m=='sour'?'#e6e0e1':'#fdf0e8'}"/><stop offset="1" stop-color="${m=='sour'?'#b3a7ad':m=='happy'?'#efb9a6':'#dcb6a9'}"/></linearGradient><linearGradient id="ph" x2="1" y2="1"><stop stop-color="${hl}"/><stop offset=".38" stop-color="${h}"/><stop offset="1" stop-color="${hd}"/></linearGradient><radialGradient id="ps" cx=".4" cy=".38" r=".75"><stop stop-color="${tint(sk,.45)}"/><stop offset=".55" stop-color="${sk}"/><stop offset="1" stop-color="${sd}"/></radialGradient><linearGradient id="pc" x2="1" y2="1"><stop stop-color="${tint(l.cloth,.35)}"/><stop offset="1" stop-color="${shade(l.cloth,-28)}"/></linearGradient><filter id="p3" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="3.2"/></filter><clipPath id="pk"><path d="M52 80C52 50 68 36 90 36s38 14 38 44c0 30-17 55-38 57-21-2-38-27-38-57z"/></clipPath></defs>
+ <g clip-path="url(#pf)"><rect width="180" height="190" fill="url(#pb)"/><circle cx="46" cy="40" r="46" fill="#fff" opacity=".4" filter="url(#p3)"/>
+ ${l.style=='bun'?'<circle cx="90" cy="20" r="17" fill="url(#ph)"/>':''}<path d="${backs}" fill="url(#ph)"/>
+ <path d="M20 192q3-40 50-49h40q47 9 50 49z" fill="url(#pc)"/><path d="M70 142q20 24 40 0l-6-6H76z" fill="${sk}"/><path d="M77 120h26v24q-13 11-26 0z" fill="${sk}"/><path d="M75 126q15 17 30-2v12q-15 12-30 0z" fill="${sd}" opacity=".75" filter="url(#p3)"/>
+ <path d="M52 80C52 50 68 36 90 36s38 14 38 44c0 30-17 55-38 57-21-2-38-27-38-57z" fill="url(#ps)"/>
+ <g clip-path="url(#pk)"><path d="${fringe}" fill="${sd}" opacity=".7" transform="translate(1 6)" filter="url(#p3)"/><g filter="url(#p3)" fill="#e2695f" opacity="${m=='happy'?.55:m=='ouch'?.5:.32}"><ellipse cx="64" cy="102" rx="10" ry="6"/><ellipse cx="116" cy="102" rx="10" ry="6"/></g></g>
+ <path d="${brow}" stroke="${br}" stroke-width="3" opacity=".75" ${st}/>${eye(72,-1)}${eye(108,1)}
+ <path d="M87 101q3 2.4 6 0" stroke="${shade(sk,-62)}" stroke-width="1.5" opacity=".7" ${st}/><ellipse cx="89" cy="95" rx="2" ry="5" fill="#fff" opacity=".35"/>${mouth}
+ <path d="${fringe}" fill="url(#ph)"/><path d="M66 44q12-8 26-7" stroke="${tint(h,.62)}" stroke-width="4" opacity=".4" filter="url(#p3)" ${st}/></g></svg>`}
+const face=m=>$('face').innerHTML=portrait(S.g.look,m),say=t=>$('say').textContent=t;
+function mini(g,x,cy,z,sk){const f=g=>{g.beginPath();g.moveTo(-46,190);g.lineTo(-45,20);g.bezierCurveTo(-46,-30,-40,-69,0,-70);g.bezierCurveTo(40,-69,46,-30,45,20);g.lineTo(46,190);g.closePath()};g.save();g.translate(x,cy);g.rotate(Math.PI);g.scale(z,z);soft(g,'rgba(120,60,48,.35)',5,f,3,4);g.fillStyle=grad(g,46,0,-46,0,[0,tint(sk,.4)],[.4,sk],[1,shade(sk,-34)]);f(g);g.fill();g.strokeStyle='rgba(150,72,58,.4)';g.lineWidth=1.4;for(const [y,w] of [[42,17],[49,22]]){g.beginPath();g.moveTo(-w,y);g.quadraticCurveTo(0,y+(w>20?5:-4),w,y);g.stroke()}g.restore()}
+/* 目標指甲：客人的圖，或照她說的畫 */
+function refCard(){const c=$('ref'),r=S.g.ref;S.tg=null;S.refs=r?[0,1,2,3,4].map(i=>{const n=newNail(i);n.y=target(r.shape,r.len);n.a=0;n.sx=n.sy=.94;flood(n,r.color,r.fin);if(r.style)style(n,r.style,r.scol||r.color);if(r.french)french(n,r.french);if(r.band)n.band=r.band;if(r.deco[i])n.deco.push({t:r.deco[i],x:0,y:-22});if(r.matte){n.tpk='matte';n.tp.fill(1)}else n.top=true;return n}):null;
+ c.hidden=!r||!!r.told;if(c.hidden)return;const g=c.getContext('2d');g.setTransform(1,0,0,1,0,0);g.fillStyle=grad(g,0,0,640,300,[0,'#fbeee7'],[1,'#dfbdb1']);g.fillRect(0,0,640,300);g.scale(1.75,1.75);S.refs.forEach((n,i)=>{const x=323-i*70,cy=66+[-16,4,10,3,-14][i];mini(g,x,cy,.72,S.g.look.skin);drawNail(g,{...n,x,cy,a:Math.PI,sx:.72,sy:.72},'#fff',2)});}
+/* 單指特寫時，左上角的目標小圖（方向跟正在做的那一指一樣） */
+function goal(){const i=S.cur,done=S.nails.filter(n=>n.i!=i&&n.cure>0&&n.color)[0],own=!S.refs&&done&&gelStep(),src=S.refs?S.refs[i]:own?done:null,label=S.refs?(S.g.ref.told?'她要的樣子':'客人的圖'):own?`參考${FINGERS[done.i]}`:'自由發揮',key=[S.g.name,i,label,step(),S.shape,S.len,K,own?done.cure+done.deco.length:0].join();
+ if(S.tg?.key!==key){const c=document.createElement('canvas');c.width=126*K;c.height=178*K;const g=c.getContext('2d');g.scale(K,K);g.fillStyle='#fffaf7f2';g.beginPath();g.roundRect(1,1,124,176,16);g.fill();g.strokeStyle='#d9b9ac';g.lineWidth=1.2;g.stroke();
+  const y=src?src.y:target(S.shape,S.len),len=H+Math.max(...y),z=Math.min(1.02,98/(len+8)),X=63,Y=140-len*z;g.save();g.beginPath();g.roundRect(2,2,122,142,15);g.clip();g.fillStyle='#f6e6dd';g.fill();mini(g,X,Y,z,S.g.look.skin);g.restore();
+  if(src)drawNail(g,{...src,x:X,cy:Y,a:Math.PI,sx:z,sy:z},'#fff',2);
+  else{g.save();g.translate(X,Y);g.rotate(Math.PI);g.scale(z,z);outline(g,{y});g.fillStyle='#f3dcd2';g.fill();g.setLineDash([5,4]);g.strokeStyle='#b98a7c';g.lineWidth=1.4;g.stroke();g.restore();g.fillStyle='#8c3346';g.font='600 40px "Noto Sans TC",sans-serif';g.textAlign='center';g.fillText('？',X,Y+len*z/2+12)}
+  g.fillStyle='#47322e';g.font='500 19px "Noto Sans TC",sans-serif';g.textAlign='center';g.fillText(label,X,166);S.tg={key,c}}
+ cx.drawImage(S.tg.c,12,12,126,178)}
+
+function grade(){const w=S.g.want,ns=S.nails,ds=ns.flatMap(n=>n.deco),T=target(S.shape,S.len);
+ const care=clamp(S.careScore-S.hurt*.12),fit=w.shape.includes(S.shape)?1:.25,len=w.len.includes(S.len)?1:.25,even=clamp(1.1-avg(ns.map(n=>avg(n.y.map((y,i)=>Math.abs(y-T[i])))))/9);
+ const col=avg(ns.map(n=>near(n.color,w.color)*Math.min(1,n.full/.9))),fin=avg(ns.map(n=>w.fin.includes(n.fin)?1:.2));
+ const R=[['care','手部保養',15,care,S.hurt?'剛剛有點痛…':'前面是不是有點趕？'],['shape','甲型',12,fit,'這個形狀…喔，好。'],['len','長度',13,len,'這個長度喔…'],['even','修型工整',10,even,'兩邊好像沒有一樣？'],['col','顏色',25,col,'這個顏色…在燈下看是這樣喔。',1],['whole','完整度',12,1-avg(ns.map(n=>n.dent?1:0)),'這裡…是不是缺一塊？',1],['fin','質感',12,fin,'我以為會是另一種感覺。',1]];
+ const q=w.deco||{};let d=1;const good=ds.filter(x=>!q.type||q.type.includes(x.t)).length;if(q.min&&good<q.min)d=.25;const mx=w.snag&&S.bld=='post'?6:q.max;if(ds.length>mx)d=Math.max(.1,1-(ds.length-mx)*.3);if(q.type&&ds.length>good)d*=.7;
+ R.push(['deco','裝飾',13,d,ds.length>mx?(w.snag?'這個…洗頭會勾到吧。':'東西好像…有點多。'):'好像少了點什麼。',1]);
+ if(w.french)R.push(['french','法式邊',14,avg(ns.map(n=>n.french==w.french?1:.1)),'圖上的白邊呢？',1]);
+ if(w.diag)R.push(['band','光帶角度',14,avg(ns.map(n=>n.band&&!n.band.dim&&!['bead','moon'].includes(n.band.t)&&Math.abs(n.band.a)>.3&&Math.abs(n.band.a)<1.25?1:.15)),'光帶…不是斜的耶。',1]);
+ R.push(['clean','邊緣乾淨',12,clamp(1-1.8*avg(ns.map(n=>avg(n.ov)))),'旁邊的皮膚…好像有沾到。',1]);
+ if(w.tech)R.push(['tech',STYLES[w.tech],24,avg(ns.map(n=>(n.tk[w.tech]||0)>=({tweed:110,bloom:3}[w.tech]||30)?Math.max(...n.tkc.map(k=>near(k,w.tcol))):.05)),`這樣算是${STYLES[w.tech]}嗎？`,1]);
+ if(w.top)R.push(['top','上層膠',10,avg(ns.map(n=>n.tpk==w.top?1:.15)),'我以為會是'+TOPS[w.top]+'的。',1]);
+ let tot=R.reduce((a,r)=>a+r[2]*r[3],0)/R.reduce((a,r)=>a+r[2],0)-Math.max(0,S.asked.length-3)*.03;
+ /* 客人最在意的項目沒做到，就不會滿意 */
+ const key=R.filter(r=>['col','french','band','tech'].includes(r[0])||r[0]=='deco'&&w.snag).sort((a,b)=>a[3]-b[3])[0];if(key[3]<.5){tot=Math.min(tot,.78);return {R,tot,low:key}}
+ return {R,tot,low:[...R].sort((a,b)=>b[2]*(1-b[3])-a[2]*(1-a[3]))[0]}}
+
+/* ---------- 畫面 ---------- */
+const btn=(id,t,o='')=>`<button type="button" data-do="${id}" ${o}>${t}</button>`,row=h=>`<div class="row">${h}</div>`;
+const pick=(k,v,t)=>btn(`set:${k}:${v}`,t,`aria-pressed="${S[k]==v}"`);
+const potSvg=c=>`<svg viewBox="0 0 32 46"><ellipse cx="17" cy="43.5" rx="13" ry="2.2" fill="#8a5648" opacity=".28"/><path d="M11.500 2q4.500-1.500 9 0l1 18h-11z" fill="#d7a897"/><path d="M13 2.500l-.6 17h2.400l.4-17.500z" fill="#fff" opacity=".6"/><path d="M19 2l.8 18h1.700l-1-18z" fill="#7d4a3d" opacity=".5"/><path d="M9 20h14q6 3 6 9v10q0 5-5 5H8q-5 0-5-5V29q0-6 6-9z" fill="${tint(c,.55)}"/><path d="M9.500 22h13q5 3 5 8v8.500q0 4-4 4h-15q-4 0-4-4V30q0-5 5-8z" fill="${c}"/><path d="M23 22.500q4.500 3 4.500 7.500v8.500q0 4-4 4h-2.500q3-9 2-20z" fill="#2a0c10" opacity=".22"/><path d="M8 27q-1.500 2-1.300 5v6q1.600 1 3 0V25.500z" fill="#fff" opacity=".72"/></svg>`;
+const pot=(k,d)=>`<button type="button" class="pot" data-do="${d||'set:col'}:${k}" ${d?'':`aria-pressed="${S.col==k}"`}>${potSvg(COLORS[k][1])}${COLORS[k][0]}</button>`;
+const pots=d=>`<div class="row pots">${Object.keys(COLORS).map(k=>pot(k,d)).join('')}${d?'':`<button type="button" class="pot" data-do="mix"><svg viewBox="0 0 32 46"><ellipse cx="16" cy="26" rx="14" ry="12" fill="#fff" stroke="#d9b9ac" stroke-width="1.2"/><circle cx="11" cy="24" r="4.5" fill="#e2796a"/><circle cx="20" cy="22" r="4.5" fill="#efd27e"/><circle cx="17" cy="31" r="4.5" fill="#7f9fb8"/></svg>調色</button>`}</div>`;
+const custom=()=>Object.keys(COLORS).filter(k=>!BASE_COLORS.includes(k));
+const keep=()=>{try{localStorage.setItem('nail-mix',JSON.stringify(custom().map(k=>[k,...COLORS[k]])))}catch{}};
+try{JSON.parse(localStorage.getItem('nail-mix')||'[]').forEach(([k,n,c])=>{if(/^m\d+$/.test(k)&&/^#[0-9a-f]{6}$/.test(c))COLORS[k]=['特調'+k.slice(1),c]})}catch{}
+/* 小圖示 */
+const icons={};
+function icon(kind,k){const id=kind+k+(kind=='s'?S.col:'');if(icons[id])return icons[id];const c=document.createElement('canvas');c.width=80;c.height=kind=='s'?108:80;const g=c.getContext('2d');if(kind=='d'){g.translate(40,40);if(k=='lace')g.rotate(Math.PI);g.scale(...(k=='lace'?[1.1,1.6]:['gold','silver','sequin'].includes(k)?[5,5]:[3,3]));deco(g,k,0,0)}else{g.scale(1.050,1.050);const n=newNail(2);Object.assign(n,{y:target('squoval',1),x:38,cy:11,a:Math.PI,sx:.98,sy:.98,top:true});if(['bloom','marble','lace','omb'].includes(k))flood(n,'white','solid');style(n,k,S.col=='white'&&k!='tweed'&&k!='lace'?'grey':S.col);drawNail(g,n,'#fff',2)}return icons[id]=c.toDataURL()}
+const tile=(k,v,t,kind)=>btn(`set:${k}:${v}`,`<img alt="" src="${icon(kind,v)}">${t}`,`class="tile" aria-pressed="${S[k]==v}"`);
+function ui(){const f=true;if(S.flip!==f){S.flip=f;view.splice(0,4,...CAM.all,f?PI:0);makeBg(S.g.look.skin)}
+ const p=step(),st=STEPS[p],at=p=='meet'?'接待':st?(p=='build'&&S.bld=='post'?'上色':st[0]):'揭曉';
+ $('steps').innerHTML=STAGES.filter(f=>f!='卸甲'||S.g.old).map(f=>`<li ${f==at&&p!='end'?'aria-current="step"':''}>${f}</li>`).join('');
+ $('turn').textContent=`第 ${S.log.length+(p=='card'||p=='end'?0:1)} 位客人`;$('cash').textContent=`收入 ${S.cash} 元`;$('bar').hidden=!st;
+ $('cam').hidden=!st||!!S.mix;$('cam').innerHTML=(gelStep()||!st?'':btn('cam:four','四指',`aria-pressed="${S.cam=='four'}"`))+['拇指','食指','中指','無名指','小指'].map((t,i)=>{const n=S.nails[i],ok=st&&n&&(gelStep()?n.cure>0:done1(n)>.94);return btn('cam:'+i,t+(ok?'<i>✓</i>':''),`aria-pressed="${S.cam=='one'&&S.cur==i}"`)}).join('')+btn('cam:all','整隻手',`aria-pressed="${S.cam=='all'}"`)+btn('lp','放大鏡',`aria-pressed="${S.lp}" title="在右上角放大顯示"`);
+ $('roster').hidden=!S.open;$('swap').setAttribute('aria-expanded',!!S.open);$('roster').innerHTML=S.open?btn('to:next','直接換下一位','class="go"')+ALL.map((g,i)=>btn('to:'+i,`${g.name}<small>${BRIEF[i]}</small>`,`aria-pressed="${g==S.g}"`)).join(''):'';
+ let h='';
+ if(p=='meet'){$('tip').textContent=`${S.g.hand.t}。`+(S.g.see?`你注意到：${S.g.see}。`:'')+'先聊聊再動手。問超過三題，客人會開始不耐煩。';
+  h=row(S.g.asks.map((q,k)=>btn('ask:'+k,q[0],S.asked.includes(k)?'disabled':'')).join(''))+row(btn('next',S.g.old?'開始卸甲':'開始保養','class="go"'))}
+ else if(p=='paint'&&S.mix){const t=Object.values(S.mix).reduce((a,b)=>a+b,0),full=custom().length>=12;$('tip').innerHTML='<b>調色</b>　點顏色，一次加一滴，最多十滴。';
+  h=`<div id="dish"><svg viewBox="0 0 150 84" role="img" aria-label="調色盤"><ellipse cx="75" cy="44" rx="70" ry="36" fill="#fffdfb" stroke="#d9b9ac" stroke-width="1.5"/>${t?`<path d="M30 46q0-22 34-24t52 14q12 18-16 26t-46 2q-22-4-24-18z" fill="${blend(S.mix)}"/><path d="M42 38q6-9 24-10" stroke="#fff" stroke-width="4" stroke-linecap="round" fill="none" opacity=".6"/>`:''}</svg><p>${t?Object.entries(S.mix).map(([k,n])=>`${COLORS[k][0]} ${n} 滴`).join('、'):'盤子還是空的'}</p></div>`+pots('drop')
+   +row(btn('keep','存成新色',`class="go" ${t<2||full?'disabled':''}`)+btn('pour','倒掉重調',t?'':'disabled')+btn('unmix','回去上色'))+(full?'<p>特調最多存 12 瓶，先刪掉用不到的。</p>':'')}
+ else if(st){$('tip').innerHTML=`<b>${st[1]}</b>　${st[2]}`;
+  if(p=='shape')h+=row('<span>甲型</span>'+Object.keys(SHAPES).map(k=>pick('shape',k,SHAPES[k][0])).join(''))+row('<span>長度</span>'+LENS.map((l,k)=>pick('len',k,l[0])).join(''));
+  if(p=='build'&&S.bld=='pre')h+=row('<span>順序</span>'+pick('bld','pre','前建構')+btn('later','改成後建構，先去上色'));
+  if(p=='base'||p=='build')h+=row('<span>工具</span>'+pick('tool','brush',p=='base'?'刷底膠':'建構筆')+pick('tool','clean','清潔筆'))+'<p id="wet" aria-live="polite"></p>';
+  if(gelStep())h+='<p id="wet" aria-live="polite"></p>';
+  if(p=='top')h+=row('<span>質感</span>'+Object.keys(TOPS).map(k=>pick('top',k,TOPS[k])).join(''))+row('<span>工具</span>'+pick('tool','brush','刷上層膠')+pick('tool','flash','小燈')+pick('tool','clean','清潔筆'));
+  if(p=='paint'){const t=S.tool,P=(k,o)=>Object.keys(o).map(v=>pick(k,v,o[v])).join('');h+=row('<span>工具</span>'+[['brush','塗色'],['pen','彩繪筆'],['style','整款'],['magnet','貓眼磁鐵'],['deco','貼飾'],['french','法式邊'],['flash','小燈'],['clean','清潔筆'],['wipe','卸掉一指']].map(t=>pick('tool',...t)).join(''));
+   if(t=='brush')h+=row('<span>質感</span>'+P('fin',FIN)+'<span>刷子</span>'+P('bw',BRUSH));
+   if(t=='pen')h+=row('<span>筆</span>'+P('pen',PENS))+(S.pen=='lace'?row('<span>毛數</span>'+P('hr',HAIRS)):S.pen=='bloom'?row('<span>步驟</span>'+P('bl',BLOOM))+(S.bl=='pull'?row('<span>筆尖</span>'+P('tw',TIPS)):''):'');
+   if(t=='magnet')h+=row('<span>磁鐵</span>'+P('mag',MAGS));
+   if(t=='style')h+=`<div class="tiles">${Object.keys(STYLES).map(k=>tile('sty',k,STYLES[k],'s')).join('')}</div>`;
+   if(t=='deco')h+=row('<span>大小</span>'+P('ds',DSIZE))+`<div class="tiles">${Object.keys(DECO).map(k=>tile('dec',k,DECO[k],'d')).join('')}</div>`;
+   if(!['deco','magnet','clean','wipe','flash'].includes(t))h+=pots()}
+  const T={magnet:`${MAGTIP[S.mag]}一次吸一指，放開會自動換小燈；先照再吸下一指，不然光會散掉。要先用「貓眼」質感塗好。`,style:'點一指做一指，用目前選的顏色。沒塗底色的話會先幫你鋪好，之後還能用彩繪筆加工。',clean:'擦掉沾到皮膚的膠，照硬了要多擦幾下。彩繪畫錯、還沒照大燈時也能擦掉，照過燈的部分不會動。',french:'點一下指甲，用目前的顏色畫出前緣。',pen:`${PENS[S.pen]}：${PENTIP[S.pen]}`,deco:'點指甲放上貼飾。放錯了可以復原。',wipe:'點一下指甲，把那一指全部卸掉。',flash:'按住指甲約一秒，讓表面先固化。沒照就進大燈，可能會撞壞。'}[S.tool];if((gelStep()||S.tool=='clean')&&T)$('tip').textContent=T;
+  const done=gelStep()&&cured(),acts=row((gelStep()&&!done?btn('big',`${GRP[S.grp]}照大燈`,'class="go" id="next"'):p=='base'||p=='build'?btn('cure','照燈固化','class="go" id="next"'):p=='wrap'?btn('wait','等待軟化','class="go" id="next"'):btn('next',p=='oil'?'完成，給客人看':p=='paint'?'上色完成':'下一步','class="go" id="next"'))
+   +(done?'':gelStep()&&S.cam=='one'&&S.cur?btn('help1',`${FINGERS[S.cur]}${p=='paint'?'塗滿':'刷滿'}`):'')+(done?'':btn('help',p=='paint'?`${GRP[S.grp]}塗滿這個顏色`:p=='top'?`${GRP[S.grp]}刷滿`:'請助理做完'))
+   +(gelStep()&&!done?btn('flashall','請助理照小燈'):'')+(p=='paint'?btn('undo','復原',S.undo.length?'':'disabled')+(BASE_COLORS.includes(S.col)?'':btn('drop1','刪掉這瓶特調',S.nails.some(n=>n.cov.some(c=>c&&c.startsWith(S.col+'|')))?'disabled':'')):'')
+   +(st[0]=='卸甲'?btn('skip:soft','略過卸甲'):st[0]=='保養'?btn('skip:shape','略過保養'):st[0]=='前置'&&!(p=='build'&&S.bld=='post')?btn('skip:paint','略過前置，直接上色'):''));
+  h=gelStep()||p=='base'||p=='build'?h.replace('</p>','</p>'+acts):h+acts}
+ else if(p=='show'){const r=S.res;$('tip').textContent=S.mood=='happy'?'她把手舉到燈下，轉來轉去看了好幾次。':S.mood=='ok'?'她點點頭，笑得很有禮貌。':'嘴巴說可以，臉不是這樣說的。';
+  h=S.mood=='happy'?row(btn('end:full','收款，送客人出門','class="go"')):row((!S.redo&&r.R.some(x=>x[5]&&x[3]<.8)?btn('redo','主動問要不要重做顏色'):'')+btn('end:off','打八折')+btn('end:full',S.mood=='ok'?'照原價收款':'微笑撐過去，照原價'))}
+ else if(p=='card'){const e=S.log[S.log.length-1];$('tip').textContent='';h=card(e)+row(btn('guest',S.k<2?'下一位客人':'打烊結算','class="go"'))}
+ else if(p=='end'){$('tip').textContent=`今天收入 ${S.cash} 元。顧客卡都寫好了：`;h=S.log.map(card).join('')+row(btn('again','再開一天','class="go"'))}
+ $('tray').innerHTML=h;if(st)live();if((gelStep()||p=='base'||p=='build')&&!S.mix)status(S.note);dirty()}
+const card=e=>`<div class="card"><b>${e.name}</b> <span class="stars" aria-label="${e.star} 顆星">${'★'.repeat(e.star)}${'☆'.repeat(5-e.star)}</span><p>「${e.rev}」</p><p>付了 ${e.pay} 元。她心裡想要的：${e.note}</p></div>`;
+const wish=w=>[w.shape.map(k=>SHAPES[k][0]).join('或')+'甲型',w.len.map(k=>LENS[k][0]).join('或')+'長度',w.color.map(k=>COLORS[k][0]).join('、'),w.fin.map(k=>FIN[k]).join('或'),w.tech?STYLES[w.tech]+'款':'',w.french?'白色法式邊':'',w.diag?'斜的光帶':'',w.top?TOPS[w.top]+'上層':'',w.snag?'不要會勾頭髮的貼飾（用後建構包起來就可以）':w.deco.max==0?'不加貼飾':w.deco.type?w.deco.type.map(k=>DECO[k]).join('、')+(w.deco.min?'':'（可有可無）'):'貼飾越少越好'].filter(Boolean).join('，')+'。';
+function guest(k){S.k=k;S.g=k<2?GUESTS[k]:S.any;setHand(S.g.hand);S.flip=true;Object.assign(S,{phase:'meet',nails:[0,1,2,3,4].map(newNail),asked:[],picked:false,hurt:0,redo:false,undo:[],careScore:1,shape:'squoval',len:1,col:'nude',fin:'solid',tool:'brush',bld:'pre',grp:'four',cur:1,cam:'four',top:'gloss',mix:null,bumps:0,bw:'21'});cv.dataset.nails=JSON.stringify(S.nails.map(n=>[n.x,n.cy,n.a,n.sx,n.sy]));if(S.g.old)S.nails.forEach(n=>{flood(n,S.g.old.color,'solid');n.g.save();n.g.globalCompositeOperation='destination-out';n.g.beginPath();n.g.ellipse(0,12,HW+6,17,0,0,TAU);n.g.fill();n.g.restore();n.cov.fill(null);tally(n);n.old=true;S.g.old.deco.forEach((t,i)=>{if((n.i+i)%2==0||i==0)n.deco.push({t,x:[0,-13,12][i],y:[-24,-46,-52][i]})})});makeBg(S.g.look.skin);try{localStorage.setItem('nail-guest',ALL.indexOf(S.g))}catch{}$('name').textContent=S.g.name;$('memo').textContent='';face('ok');say(S.g.hi);refCard();ui()}
+function jump(i){S.open=false;if(i>1)S.any=ALL[i];guest(Math.min(i,2))}
+/* 測試用：前面都做好，底膠塗好、還沒上色，預設後建構 */
+function toArt(){S.open=false;let q=seq(),i=q.indexOf(step());if(step()!='meet'&&(i<0||i>=q.indexOf('paint'))){guest(S.k);i=-1}if(!S.picked){const f=S.g.ref;S.shape=f?f.shape:'squoval';S.len=f?f.len:1;S.nails.forEach(n=>n.y=[...n.y0])}S.bld='post';q=seq();for(i=Math.max(0,q.indexOf(step()));q[i]!='paint';i++)fill(q[i]);fill('shape');S.cam='one';enter('paint');say('（底膠好了，直接開始上色彩繪）')}
+function newDay(){S.cash=0;S.log=[];S.any=ANY[Math.floor(Math.random()*ANY.length)];guest(0)}
+const chat={grind:'舊的撐好久了，麻煩了。',wrap:'要包幾分鐘啊？',scrape:'哇，整片掉下來耶。',soft:'麻煩你了～',push:'這個步驟我都有點緊張。',trim:'最近手好乾，一直長倒刺。',shape:'修型我可以看一整天。',buff:'癢癢的。',prim:'涼涼的，這是什麼？',base:'要開始了嗎？',build:'這樣指甲比較不會斷，對吧？',paint:'終於要上色了！',top:'快好了嗎？',oil:'這個油好香。'};
+function reveal(){S.res=grade();const t=S.res.tot;S.mood=t>=.83?'happy':t>=.64?'ok':'sour';S.phase='show';face(S.mood);say(S.mood=='happy'?'天啊好好看！我要先拍照！':S.mood=='ok'?'嗯，不錯啊。'+S.res.low[4]:'嗯…還可以啦。'+S.res.low[4]);ui()}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-do]');if(!b||b.disabled||lamp)return;const [d,k,v]=b.dataset.do.split(':'),p=step(),key=b.dataset.do;
+ if(d=='ask'){S.asked.push(+k);const q=S.g.asks[k],n=S.asked.length;say((n>3?'（看了一下手機）':'')+q[1]);face(n>4?'sour':'ok');$('memo').textContent='筆記：'+S.asked.map(i=>S.g.asks[i][2]).join('、');ui()}
+ if(d=='set'&&k=='tool'&&v=='flash'&&S.tool!='flash')S.back=['brush','pen','deco','style','french'].includes(S.tool)?S.tool:'brush';
+ if(d=='set'&&(k=='shape'||k=='len'))S.picked=true;
+ if(d=='set'){S[k]=k=='len'?+v:v;if(k=='col'&&!['brush','french','pen','style'].includes(S.tool)||k=='fin'||k=='grp'||k=='top')S.tool='brush';ui()}
+ if(k=='tool')S.auto=false;
+ if(d=='art')toArt();
+ if(d=='swap'){S.open=!S.open;ui()}
+ if(d=='to')jump(k=='next'?(ALL.indexOf(S.g)+1)%ALL.length:+k);
+ if(d=='cam'){const g=S.grp;if(k=='all')S.cam='all';else if(k=='four'){S.cam='four';if(!S.cur)setCur(1)}else{S.cam='one';setCur(+k)}if(gelStep()&&g!=S.grp&&!cured()){S.tool='brush';S.auto=false}ui()}
+ if(d=='lp'){S.lp=!S.lp;ui()}
+ if(d=='mix'){S.mix={};ui()}
+ if(d=='drop'){if(Object.values(S.mix).reduce((a,b)=>a+b,0)<10)S.mix[k]=(S.mix[k]||0)+1;ui()}
+ if(d=='pour'){S.mix={};ui()}
+ if(d=='unmix'){S.mix=null;ui()}
+ if(d=='keep'){const id='m'+(Math.max(0,...custom().map(c=>+c.slice(1)))+1);COLORS[id]=['特調'+id.slice(1),blend(S.mix)];S.col=id;S.tool='brush';S.mix=null;keep();ui()}
+ if(d=='drop1'){S.undo=[];delete COLORS[S.col];S.col='nude';keep();ui()}
+ if(d=='wait'){say('（滑手機等待中）');shine(['等 5 分鐘…','等 10 分鐘…','軟化好了'],go,1)}
+ if(d=='later'){S.bld='post';enter('paint')}
+ if(d=='skip'){const q=seq();for(let i=q.indexOf(p);q[i]!=k;i++)fill(q[i]);enter(k)}
+ if(d=='big')big();
+ if(d=='flashall'){group().forEach(n=>{if(n.cure==0&&(p=='top'?avg(n.tp)>.3:n.full>.3))n.cure=1});ui()}
+ if(d=='cure'){say('（先四指，再大拇指）');shine(['四指・小燈','四指・大燈','大拇指・小燈','大拇指・大燈'],()=>{S.nails.forEach(n=>n.ovc=1);go()})}
+ if(d=='help'){if(p=='paint')snap(group());helper()}
+ if(d=='help1'){if(p=='paint')snap();fill(p,[S.nails[S.cur]]);ui()}
+ if(d=='undo')undo();
+ if(d=='redo'){S.redo=true;S.nails.forEach(n=>{wipe(n);n.tp.fill(0);n.tpk=null});S.undo=[];setCur(1);S.cam='one';S.tool='brush';S.phase='paint';face('ok');const low=S.res.R.filter(r=>r[5]).sort((a,c)=>a[3]-c[3])[0];say(`可以嗎？不好意思…主要是「${low[1]}」跟我想的不太一樣。`);ui()}
+ if(d=='next')go();
+ if(d=='end'){const off=k=='off',m=S.mood,star=m=='happy'?5:m=='ok'?(off?5:4):off?3:1,pay=Math.round(S.g.pay*(off?.8:1)/10)*10;S.cash+=pay;S.log.push({name:S.g.name,star,pay,note:wish(S.g.want),rev:m=='happy'?'做得比我想的還好看，已經約下次了！':m=='ok'?(off?'老闆人很好，還主動算便宜，會再來。':'整體不錯，細節可以再溝通。'):off?'成品普通，但態度很好，再給一次機會。':'當下不好意思說，回家越看越不喜歡。'});S.phase='card';ui()}
+ if(d=='guest'){if(S.k<2)guest(S.k+1);else{S.phase='end';ui()}}
+ if(d=='again')newDay();
+ if(!b.isConnected){const f=document.querySelector(`[data-do="${key}"]:not(:disabled)`)||$('tray').querySelector('button:not(:disabled)');f&&f.focus({preventScroll:true})}
+});
+function enter(p){S.phase=p;S.undo=[];S.note='';S.auto=false;setCur(1);S.back='brush';if(S.cam!='all'||gelStep())S.cam=ONE.includes(p)?'one':'four';S.nails.forEach(n=>{n.foil=0;if(n.old&&STEPS[p][0]!='卸甲'){n.old=null;wipe(n)}});S.tool='brush';if(gelStep())S.nails.forEach(n=>n.cure=0);face('ok');say(chat[p]);ui()}
+function go(){const p=step();if(p=='meet')return enter(seq()[0]);if(!S.redo&&['grind','scrape','soft','push','trim','buff','prim','base','build','oil'].includes(p))S.careScore-=(1-prog())*.4;if(p=='oil')return reveal();const q=seq(),x=q[q.indexOf(p)+1];if(S.redo&&x=='oil')return reveal();enter(x)}
+
+const start=d=>{let last=0;try{last=+localStorage.getItem('nail-guest')||0}catch{}newDay();if(d&&d.k>=0&&d.log){S.cash=d.cash;S.log=d.log;S.any=ANY[d.any]||S.any;guest(d.k)}else if(last&&ALL[last])jump(last);size()};
+const hot=window.claude?.hot;hot?.snapshot?.(()=>({k:S.phase=='card'?Math.min(2,S.k+1):S.k,cash:S.phase=='end'?0:S.cash,log:S.phase=='end'?[]:S.log,any:ANY.indexOf(S.any)}));
+if(hot?.ready)hot.ready(start);else start(hot?.data);
+const ro=new ResizeObserver(size);ro.observe(cv);
+}
+</script>
+</body>
+</html>
